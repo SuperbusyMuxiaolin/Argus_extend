@@ -23,6 +23,7 @@ pub enum Page {
     Services,
     Startup,
     Network,
+    Devices,
     History,
     Components,
     Settings,
@@ -30,13 +31,14 @@ pub enum Page {
 }
 
 impl Page {
-    /// Every page, in the navigation's order (Ctrl+1 and up).
-    pub const ALL: [Page; 9] = [
+    /// Every page in navigation order, independent of the numeric shortcuts.
+    pub const ALL: [Page; 10] = [
         Page::Processes,
         Page::Performance,
         Page::Services,
         Page::Startup,
         Page::Network,
+        Page::Devices,
         Page::History,
         Page::Components,
         Page::Settings,
@@ -52,6 +54,7 @@ impl Page {
             Page::Services => "services",
             Page::Startup => "startup",
             Page::Network => "network",
+            Page::Devices => "devices",
             Page::History => "history",
             Page::Components => "components",
             Page::Settings => "settings",
@@ -67,6 +70,18 @@ impl Page {
     /// Where the page is in the navigation, from 0.
     pub const fn index(self) -> usize {
         self as usize
+    }
+
+    /// Preserve the nine original Ctrl+digit bindings.
+    pub const fn shortcut(self) -> usize {
+        match self {
+            Page::Devices => 0,
+            Page::History => 6,
+            Page::Components => 7,
+            Page::Settings => 8,
+            Page::About => 9,
+            _ => self.index() + 1,
+        }
     }
 
     /// The page after this one in the navigation's order (Ctrl+Tab), or
@@ -91,7 +106,7 @@ impl Page {
     /// history, rather than the process observation subpage).
     pub const fn search_target(self, history_table: bool) -> SearchTarget {
         match self {
-            Page::Processes | Page::Services | Page::Startup | Page::Network => {
+            Page::Processes | Page::Services | Page::Startup | Page::Network | Page::Devices => {
                 SearchTarget::TitleBar
             }
             Page::Components | Page::Settings => SearchTarget::SectionRail,
@@ -145,6 +160,7 @@ mod tests {
             Page::Services,
             Page::Startup,
             Page::Network,
+            Page::Devices,
         ] {
             assert_eq!(page.search_target(true), SearchTarget::TitleBar, "{page}");
             assert_eq!(page.search_target(false), SearchTarget::TitleBar, "{page}");
@@ -174,6 +190,10 @@ mod tests {
 
     #[test]
     fn every_page_is_found_by_its_name_at_its_place() {
+        assert_eq!(
+            Page::ALL.map(Page::shortcut),
+            [1, 2, 3, 4, 5, 0, 6, 7, 8, 9]
+        );
         for (index, page) in Page::ALL.into_iter().enumerate() {
             assert_eq!(page.index(), index);
             assert_eq!(Page::named(page.as_str()), Some(page));

@@ -1,0 +1,187 @@
+//! Local display preferences, filtering and stable device ordering.
+use argus_core::devices::{Connection, Device};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Preference {
+    pub alias: String,
+    pub starred: bool,
+    pub hidden: bool,
+}
+pub type Preferences = BTreeMap<String, Preference>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Column {
+    #[default]
+    Name,
+    Transport,
+    Status,
+    Battery,
+}
+#[derive(Default, Clone, Copy, Serialize, Deserialize)]
+pub struct Sort {
+    pub column: Column,
+    pub descending: bool,
+}
+impl Sort {
+    pub fn select(&mut self, column: Column) {
+        self.descending = column == self.column && !self.descending;
+        self.column = column;
+    }
+}
+
+pub struct Row<'a> {
+    pub device: &'a Device,
+    pub key: String,
+    pub preference: Preference,
+    pub name: String,
+    pub kind: String,
+    pub transport: String,
+    pub status: String,
+}
+impl Row<'_> {
+    pub fn visible(&self, query: &str, show_hidden: bool) -> bool {
+        (show_hidden || !self.preference.hidden)
+            && query.split_whitespace().all(|part| {
+                let part = part.to_lowercase();
+                [
+                    &self.device.name,
+                    &self.name,
+                    &self.kind,
+                    &self.transport,
+                    &self.status,
+                ]
+                .iter()
+                .any(|field| field.to_lowercase().contains(&part))
+            })
+    }
+}
+pub fn order(rows: &mut [Row<'_>], sort: Sort) {
+    use crate::collation::compare;
+    rows.sort_by(|a, b| {
+        let rank = |r: &Row<'_>| {
+            (
+                r.preference.hidden,
+                !r.preference.starred,
+                sort.column != Column::Status && r.device.connection != Connection::Connected,
+            )
+        };
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| {
+                let cmp = match sort.column {
+                    Column::Name => compare(&a.name, &b.name),
+                    Column::Transport => compare(&a.transport, &b.transport),
+                    Column::Status => (a.device.connection != Connection::Connected)
+                        .cmp(&(b.device.connection != Connection::Connected))
+                        .then_with(|| compare(&a.status, &b.status)),
+                    Column::Battery => {
+                        let (x, y) = (a.device.battery, b.device.battery);
+                        match (x, y) {
+                            (Some(x), Some(y)) => x.percent.cmp(&y.percent),
+                            _ => return x.is_none().cmp(&y.is_none()),
+                        }
+                    }
+                };
+                if sort.descending { cmp.reverse() } else { cmp }
+            })
+            .then_with(|| compare(&a.name, &b.name))
+            .then_with(|| a.key.cmp(&b.key))
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use argus_core::devices::{Battery, Kind, Transport};
+    fn device(percent: Option<u8>) -> Device {
+        Device {
+            id: "demo".into(),
+            name: "Original".into(),
+            kind: Kind::Mouse,
+            transport: Transport::Usb,
+            connection: Connection::Connected,
+            battery: percent.map(|percent| Battery {
+                percent,
+                charging: None,
+                millivolts: None,
+                measured: std::time::Instant::now(),
+            }),
+        }
+    }
+    fn row(d: &Device) -> Row<'_> {
+        Row {
+            device: d,
+            key: d.id.clone(),
+            name: "Alias".into(),
+            preference: Preference::default(),
+            kind: "Mouse".into(),
+            transport: "USB".into(),
+            status: String::new(),
+        }
+    }
+    #[test]
+    fn alias_keeps_original_searchable_and_hidden_is_opt_in() {
+        let d = device(None);
+        let mut r = row(&d);
+        assert!(r.visible("alia ORIGINAL usb mouse", false));
+        assert!(!r.visible("keyboard", true));
+        r.preference.hidden = true;
+        assert!(!r.visible("", false));
+        assert!(r.visible("", true));
+    }
+    #[test]
+    fn turning_the_status_order_moves_disconnected_devices_first() {
+        let a = device(Some(54));
+        let mut b = device(None);
+        b.connection = Connection::Disconnected;
+        let mut rows = [row(&b), row(&a)];
+        let mut sort = Sort::default();
+        sort.select(Column::Status);
+        order(&mut rows, sort);
+        assert_eq!(rows[0].device.connection, Connection::Connected);
+        sort.select(Column::Status);
+        order(&mut rows, sort);
+        assert_eq!(rows[0].device.connection, Connection::Disconnected);
+    }
+    #[test]
+    fn preference_round_trip_preserves_each_device() {
+        let mut prefs = Preferences::new();
+        prefs.insert(
+            "a".into(),
+            Preference {
+                alias: "Desk".into(),
+                starred: true,
+                hidden: false,
+            },
+        );
+        prefs.insert(
+            "b".into(),
+            Preference {
+                hidden: true,
+                ..Default::default()
+            },
+        );
+        let loaded: Preferences =
+            serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
+        assert!(prefs == loaded);
+    }
+    #[test]
+    fn stars_win_and_unknown_charge_sorts_last_in_both_directions() {
+        let (a, b, c) = (device(Some(15)), device(None), device(Some(90)));
+        let mut rows = [row(&a), row(&b), row(&c)];
+        let mut sort = Sort::default();
+        sort.select(Column::Battery);
+        for first in [15, 90] {
+            order(&mut rows, sort);
+            assert_eq!(rows[0].device.battery.unwrap().percent, first);
+            assert!(rows[2].device.battery.is_none());
+            sort.select(Column::Battery);
+        }
+        rows[2].preference.starred = true;
+        order(&mut rows, sort);
+        assert!(rows[0].preference.starred);
+    }
+}

@@ -11,6 +11,7 @@
     "services": "Services",
     "startup": "Startup",
     "network": "Connections",
+    "devices": "Devices",
     "history": "History",
     "components": "Components",
     "settings": "Settings",
@@ -112,5 +113,25 @@
     "label": "Find window’s process",
     "hint": "Press and drag onto a window, then release to locate its process",
     "dragNotice": "Press and drag the crosshair onto a target window, then release to locate its process."
+  },
+  "devices": {
+    "search": "Search by name or type",
+    "link": "Connection",
+    "bluetooth": "Bluetooth",
+    "receiver": "Wireless receiver",
+    "mouse": "Mouse",
+    "keyboard": "Keyboard",
+    "headset": "Headphones",
+    "speaker": "Speaker",
+    "gamepad": "Gamepad",
+    "audio": "Audio device",
+    "rename": "Set alias",
+    "show": "Show hidden devices",
+    "restore": "Unhide",
+    "star": "Add to favorites",
+    "unstar": "Remove from favorites",
+    "noReply": "No response",
+    "empty": "No devices to display",
+    "summary": "Connected devices · {count}"
   }
 }

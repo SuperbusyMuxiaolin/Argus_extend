@@ -1,4 +1,10 @@
 {
+  "peripherals": [
+    {"id":"a","name":"Arc M2","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":76},
+    {"id":"b","name":"Buds Air","kind":"Headset","transport":"Bluetooth","connection":"Connected","percent":18},
+    {"id":"c","name":"Contour 75","kind":"Keyboard","transport":"Usb","connection":"Connected"},
+    {"id":"d","name":"Drift S","kind":"Gamepad","transport":"Bluetooth","connection":"Disconnected"}
+  ],
   "snapshot": {
     "seq": 60,
     "timestamp": 1792731865090,

@@ -90,12 +90,13 @@ const DISK_RAW_HEX: &str = "diskRawHex";
 const RELEASE_HIDDEN_MINUTES: [u64; 4] = [0, 1, 10, 30];
 const DEFAULT_RELEASE_HIDDEN_MINUTES: u64 = 10;
 /// The pages in the navigation's order (`Page::ALL`), each with its icon.
-const PAGES: [(Page, &str); 9] = [
+const PAGES: [(Page, &str); 10] = [
     (Page::Processes, "ProcessesIcon"),
     (Page::Performance, "PulseIcon"),
     (Page::Services, "ServicesIcon"),
     (Page::Startup, "PowerIcon"),
     (Page::Network, "GlobeIcon"),
+    (Page::Devices, "DevicesIcon"),
     (Page::History, "HistoryIcon"),
     (Page::Components, "ComponentsIcon"),
     (Page::Settings, "SettingsIcon"),
@@ -399,9 +400,10 @@ struct Desktop {
     /// The desktop monitor's window (`monitors`).
     monitors: monitors::Monitors,
 
-    // ---- Seven inline UI sub-structs (zero extra Entity<T> allocations) ----
+    // ---- Inline UI sub-structs (zero extra Entity<T> allocations) ----
     process: state::ProcessPageState,
     net_lists: state::NetworkListState,
+    peripherals: pages::devices::State,
     perf: state::PerformanceState,
     charts: state::ChartRuntime,
     table_chrome: state::TableChromeState,
@@ -597,6 +599,7 @@ impl Desktop {
                 picking_window: false,
                 pending_window_pick: None,
             },
+            peripherals: Default::default(),
             net_lists: state::NetworkListState {
                 services: None,
                 startup: None,
@@ -718,7 +721,11 @@ impl Desktop {
             cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
                 InputEvent::Change => {
                     this.process.query = this.process.search.read(cx).value().to_string();
-                    this.rebuild_rows(false, cx);
+                    if this.nav.page == Page::Devices {
+                        this.peripherals.editing = None;
+                    } else {
+                        this.rebuild_rows(false, cx);
+                    }
                     cx.notify();
                 }
                 InputEvent::PressEnter { .. } => {
@@ -839,6 +846,9 @@ impl Desktop {
                             w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
                         }) {
                             this.hidden_since = None;
+                            if this.nav.page == Page::Devices {
+                                this.read_peripherals(cx);
+                            }
                             if this.last_poll.elapsed() >= this.poll_interval() {
                                 this.last_poll = Instant::now();
                                 this.poll_page(window, cx);
@@ -1086,8 +1096,7 @@ mod tests {
 
     #[test]
     fn the_navigation_lists_every_page_in_its_own_order() {
-        // Ctrl+1–9 and the tabs count along `PAGES`; `Page::index` and
-        // `Page::cycle` along `Page::ALL`.
+        // The tabs and Ctrl+Tab share the same order.
         assert_eq!(PAGES.map(|(page, _)| page), Page::ALL);
     }
 
@@ -1116,6 +1125,7 @@ mod tests {
                 Page::Services,
                 Page::Startup,
                 Page::Network,
+                Page::Devices,
                 Page::History
             ]
         );

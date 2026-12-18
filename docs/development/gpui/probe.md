@@ -41,6 +41,8 @@
 
 ## 相关测试与工具
 
+`devices.json` 使用外设模拟数据，按 `inspectLayout.peripherals` 核对搜索结果、排序和显示偏好。
+
 测试实例设置 `ARGUS_GPUI_TEST_OUTPUTLESS_RESIZE` 后，可交替发送 `size` 命令，核对无显示输出显卡的大幅缩放与小幅缩放。各阶段的时间点见[帧跟踪记录](../performance/frame-trace.md#帧跟踪记录)。
 
 以下测试与工具检查界面的平台路径，或生成界面相关的素材：

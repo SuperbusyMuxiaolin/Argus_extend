@@ -709,6 +709,7 @@ impl Desktop {
             Page::Services
                 | Page::Startup
                 | Page::Network
+                | Page::Devices
                 | Page::Components
                 | Page::About
                 | Page::History
@@ -966,6 +967,7 @@ impl Desktop {
     }
     pub(in crate::frontend) fn poll_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.nav.page {
+            Page::Devices => self.open_peripherals(cx),
             Page::Processes => {
                 self.request(
                     AppCommand::DesktopShell,
@@ -1023,6 +1025,7 @@ impl Desktop {
             Page::Services => "services.search",
             Page::Startup => "startup.search",
             Page::Network => "connections.search",
+            Page::Devices => "shell.devices.search",
             _ => "shell.search.processes",
         }
     }
@@ -1268,6 +1271,9 @@ impl Desktop {
                 self.process
                     .queries
                     .insert(self.nav.page, self.process.query.clone());
+                if self.nav.page == Page::Devices && page != Page::Devices {
+                    self.peripherals.leave(self.options.fixture.is_some());
+                }
                 self.nav.page = page;
                 if page != Page::Components && self.overlay.color_picker.is_some() {
                     self.close_color_picker(true, window, cx);
@@ -1573,6 +1579,11 @@ impl Desktop {
     ) {
         let key = event.keystroke.key.as_str();
         let m = event.keystroke.modifiers;
+        if key == "escape" && self.nav.page == Page::Devices && self.peripherals.editing.is_some() {
+            self.finish_alias(false, window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if self.process.details_hold.is_some() {
             self.release_details(cx);
             if key == "escape" {
@@ -1654,7 +1665,7 @@ impl Desktop {
             return;
         }
         // Ctrl+Tab and Ctrl+Shift+Tab: the next and the previous page, as
-        // Ctrl+1–9 also while typing in the search box.
+        // Ctrl+digit also while typing in the search box.
         if key == "tab" && m.control && !m.alt && !m.platform {
             self.act(
                 FrontendAction::Page(self.nav.page.cycle(m.shift)),
@@ -1665,11 +1676,10 @@ impl Desktop {
             return;
         }
         if m.control && !m.alt && !m.shift && !m.platform {
-            if let Ok(index) = key.parse::<usize>()
-                && index > 0
-                && index <= PAGES.len()
+            if let Ok(digit) = key.parse::<usize>()
+                && let Some(page) = Page::ALL.into_iter().find(|p| p.shortcut() == digit)
             {
-                self.act(FrontendAction::Page(PAGES[index - 1].0), window, cx);
+                self.act(FrontendAction::Page(page), window, cx);
                 cx.stop_propagation();
                 return;
             }
@@ -1978,6 +1988,9 @@ impl Desktop {
             "componentsSearch" | "taskbarOffset" => self.nav.page == Page::Components,
             pages::components::HEX_INPUT_KEY => {
                 self.nav.page == Page::Components && self.overlay.color_picker.is_some()
+            }
+            pages::devices::ALIAS => {
+                self.nav.page == Page::Devices && self.peripherals.editing.is_some()
             }
             pages::components::NAME_BOX => {
                 self.nav.page == Page::Components && self.monitors.naming.is_some()

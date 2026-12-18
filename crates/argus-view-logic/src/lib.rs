@@ -13,6 +13,7 @@
 pub mod catalog;
 pub mod collation;
 pub mod columns;
+pub mod devices;
 pub mod disk_health_sheet;
 pub mod featured;
 pub mod fonts;

@@ -2,6 +2,7 @@
 mod about;
 pub(in crate::frontend) mod components;
 mod details;
+pub(in crate::frontend) mod devices;
 pub(in crate::frontend) mod history;
 pub(in crate::frontend) mod performance;
 pub(in crate::frontend) mod section_rail;
@@ -13,6 +14,38 @@ use argus_view_logic::fonts::FontRole;
 pub(super) use details::{cpu_time, date_time};
 use gpui_kit::component::ActiveTheme;
 pub(super) use settings::AdapterListing;
+
+// A stretched card leaves both gutters inside the content area. Use the same
+// frame for large virtualized lists and small lists with inline controls.
+fn list_frame(p: Palette) -> Div {
+    div()
+        .flex_1()
+        .min_h_0()
+        .mx(px(12.))
+        .flex()
+        .flex_col()
+        .border_1()
+        .border_color(p.stroke)
+        .rounded(px(8.))
+        .overflow_hidden()
+        .bg(p.layer)
+}
+
+fn list_footer(p: Palette) -> Div {
+    div()
+        .flex_shrink_0()
+        .px_3()
+        .py_1p5()
+        .border_t_1()
+        .border_color(p.stroke)
+        .flex()
+        .justify_between()
+        .items_center()
+        .gap_3()
+        .text_size(theme::font(12.))
+        .text_color(p.muted)
+}
+
 impl Desktop {
     pub(in crate::frontend) fn page_content(
         &mut self,
@@ -208,6 +241,7 @@ impl Desktop {
                     .into_any_element()
             }
             Page::Performance => self.performance_view(window, cx),
+            Page::Devices => self.peripheral_view(window, cx),
             Page::History => self.history_view(window, cx),
             Page::Components => self.components_view(window, cx),
             Page::Settings => self.settings_view(window, cx),
@@ -258,34 +292,11 @@ impl Desktop {
                     }
                     _ => None,
                 };
-                // Stretched in the page's column: a full width plus the margins
-                // would push the card's right edge and its scrollbar out of the window.
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .mx(px(12.))
-                    .flex()
-                    .flex_col()
-                    .border_1()
-                    .border_color(self.nav.palette.stroke)
-                    .rounded(px(8.))
-                    .overflow_hidden()
-                    .bg(self.nav.palette.layer)
+                list_frame(self.nav.palette)
                     .child(div().flex_1().min_h_0().child(table))
                     .when_some(footer, |d, (summary, note)| {
                         d.child(
-                            div()
-                                .flex_shrink_0()
-                                .px_3()
-                                .py_1p5()
-                                .border_t_1()
-                                .border_color(self.nav.palette.stroke)
-                                .flex()
-                                .justify_between()
-                                .items_center()
-                                .gap_3()
-                                .text_size(theme::font(12.))
-                                .text_color(self.nav.palette.muted)
+                            list_footer(self.nav.palette)
                                 .child(summary)
                                 .child(div().truncate().child(note)),
                         )

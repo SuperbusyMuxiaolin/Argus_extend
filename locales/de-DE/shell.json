@@ -11,6 +11,7 @@
     "services": "Dienste",
     "startup": "Autostart",
     "network": "Verbindungen",
+    "devices": "Geräte",
     "history": "Verlauf",
     "components": "Komponenten",
     "settings": "Einstellungen",
@@ -112,5 +113,25 @@
     "label": "Prozess über Fenster finden",
     "hint": "Gedrückt halten, auf ein Zielfenster ziehen und loslassen, um den Prozess anzuzeigen",
     "dragNotice": "Fadenkreuz gedrückt halten, auf ein Zielfenster ziehen und loslassen, um den Prozess anzuzeigen."
+  },
+  "devices": {
+    "search": "Gerätename oder Typ suchen",
+    "link": "Verbindung",
+    "bluetooth": "Bluetooth",
+    "receiver": "Funkempfänger",
+    "mouse": "Maus",
+    "keyboard": "Tastatur",
+    "headset": "Kopfhörer",
+    "speaker": "Lautsprecher",
+    "gamepad": "Gamepad",
+    "audio": "Audiogerät",
+    "rename": "Alias festlegen",
+    "show": "Ausgeblendete Geräte anzeigen",
+    "restore": "Einblenden",
+    "star": "Zu Favoriten hinzufügen",
+    "unstar": "Aus Favoriten entfernen",
+    "noReply": "Keine Antwort",
+    "empty": "Keine Geräte anzuzeigen",
+    "summary": "Verbundene Geräte · {count}"
   }
 }

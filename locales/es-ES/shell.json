@@ -11,6 +11,7 @@
     "services": "Servicios",
     "startup": "Inicio",
     "network": "Conexiones",
+    "devices": "Dispositivos",
     "history": "Historial",
     "components": "Componentes",
     "settings": "Configuración",
@@ -113,5 +114,25 @@
     "label": "Buscar proceso de una ventana",
     "hint": "Mantener pulsado y arrastrar hasta una ventana; soltar para localizar su proceso",
     "dragNotice": "Mantener pulsada la mira y arrastrarla hasta una ventana de destino; soltar para localizar su proceso."
+  },
+  "devices": {
+    "search": "Buscar por nombre o tipo",
+    "link": "Conexión",
+    "bluetooth": "Bluetooth",
+    "receiver": "Receptor inalámbrico",
+    "mouse": "Ratón",
+    "keyboard": "Teclado",
+    "headset": "Auriculares",
+    "speaker": "Altavoz",
+    "gamepad": "Mando",
+    "audio": "Dispositivo de audio",
+    "rename": "Asignar alias",
+    "show": "Mostrar dispositivos ocultos",
+    "restore": "Mostrar",
+    "star": "Añadir a favoritos",
+    "unstar": "Quitar de favoritos",
+    "noReply": "Sin respuesta",
+    "empty": "No hay dispositivos que mostrar",
+    "summary": "Dispositivos conectados · {count}"
   }
 }

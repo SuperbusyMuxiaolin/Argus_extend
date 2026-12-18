@@ -11,6 +11,7 @@
     "services": "Hizmetler",
     "startup": "Başlangıç",
     "network": "Bağlantılar",
+    "devices": "Cihazlar",
     "history": "Geçmiş",
     "components": "Bileşenler",
     "settings": "Ayarlar",
@@ -112,5 +113,25 @@
     "label": "Pencerenin işlemini bul",
     "hint": "Basılı tutup bir pencerenin üzerine sürükleyin, ardından işlemini bulmak için bırakın",
     "dragNotice": "Artı imlecini basılı tutup hedef pencerenin üzerine sürükleyin, ardından işlemini bulmak için bırakın."
+  },
+  "devices": {
+    "search": "Ad veya tür ara",
+    "link": "Bağlantı",
+    "bluetooth": "Bluetooth",
+    "receiver": "Kablosuz alıcı",
+    "mouse": "Fare",
+    "keyboard": "Klavye",
+    "headset": "Kulaklık",
+    "speaker": "Hoparlör",
+    "gamepad": "Oyun kumandası",
+    "audio": "Ses cihazı",
+    "rename": "Takma ad belirle",
+    "show": "Gizli cihazları göster",
+    "restore": "Göster",
+    "star": "Favorilere ekle",
+    "unstar": "Favorilerden kaldır",
+    "noReply": "Yanıt yok",
+    "empty": "Gösterilecek cihaz yok",
+    "summary": "Bağlı cihazlar · {count}"
   }
 }

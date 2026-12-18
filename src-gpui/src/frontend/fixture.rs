@@ -71,6 +71,7 @@ impl Refused {
 
 /// An entry as the interface keeps it.
 enum Entry {
+    Peripherals(Vec<GivenPeripheral>),
     /// `diskReadsHeld`: whether reads that reach a disk are held back.
     DiskReadsHeld(bool),
     /// `skippedRequest`: the note of a command that was not carried out.
@@ -298,11 +299,53 @@ fn switch(given: &Value) -> Result<bool, Refused> {
         .ok_or_else(|| Refused::Value("neither true nor false".into()))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GivenPeripheral {
+    id: String,
+    name: String,
+    kind: argus_core::devices::Kind,
+    transport: argus_core::devices::Transport,
+    connection: argus_core::devices::Connection,
+    percent: Option<u8>,
+    charging: Option<bool>,
+}
+
+impl From<GivenPeripheral> for argus_core::devices::Device {
+    fn from(d: GivenPeripheral) -> Self {
+        Self {
+            id: d.id,
+            name: d.name,
+            kind: d.kind,
+            transport: d.transport,
+            connection: d.connection,
+            battery: d.percent.map(|percent| argus_core::devices::Battery {
+                percent,
+                charging: d.charging,
+                millivolts: None,
+                measured: std::time::Instant::now(),
+            }),
+        }
+    }
+}
+
 /// The entry a fixture file or the `data` test control gives by `name`: one
 /// of the interface's own state, or an answer of the host's by its name
 /// (`Answer::named`).
 fn entry(name: &str, given: &Value) -> Result<Entry, Refused> {
     Ok(match name {
+        "peripherals" => {
+            let list = Vec::<GivenPeripheral>::deserialize(given)
+                .map_err(|e| Refused::Value(e.to_string()))?;
+            if list.iter().any(|d| {
+                d.percent.is_some_and(|b| {
+                    b > 100 || d.connection != argus_core::devices::Connection::Connected
+                }) || (d.charging.is_some() && d.percent.is_none())
+            }) {
+                return Err(Refused::Value("invalid peripheral battery".into()));
+            }
+            Entry::Peripherals(list)
+        }
         "diskReadsHeld" => Entry::DiskReadsHeld(switch(given)?),
         "skippedRequest" => Entry::SkippedRequest(given.clone()),
         "historyMoveTo" => Entry::HistoryMoveTo(match given {
@@ -319,6 +362,9 @@ impl Desktop {
     /// Takes one entry of a fixture file or of the `data` test control.
     pub(in crate::frontend) fn inject(&mut self, name: &str, given: &Value) -> Result<(), Refused> {
         match entry(name, given)? {
+            Entry::Peripherals(rows) => {
+                self.peripherals.snapshot = rows.into_iter().map(Into::into).collect()
+            }
             Entry::DiskReadsHeld(held) => self.trace.disk_reads_held = held,
             Entry::SkippedRequest(note) => self.trace.skipped_request = Some(note),
             Entry::HistoryMoveTo(folder) => self.perf.history_move_to = folder,

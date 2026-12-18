@@ -299,7 +299,8 @@ impl Desktop {
             (0., 0., false)
         };
         let icons = !morphing && morph >= 1.;
-        let icon_tab = window.rem_size() + px(2. * spacing);
+        // Keep all ten compact tabs beside the process controls at 720 px.
+        let icon_tab = window.rem_size() + px(16.);
         // Each tab's width while morphing: its name's in the selected weight
         // (as the tab reserves at rest), or the icon's, and the insets.
         let widths = if morphing {
@@ -427,7 +428,11 @@ impl Desktop {
             let name = &names[index];
             let chosen = index == selected;
             let control = SharedString::from(format!("page-nav-{page}"));
-            let title = tr!("shell.pageTitle", page = name.clone(), key = index + 1);
+            let title = tr!(
+                "shell.pageTitle",
+                page = name.clone(),
+                key = page.shortcut()
+            );
             let has_dot = page == Page::Settings && update_waiting;
             let dot =
                 move || has_dot.then(|| div().absolute().size(px(6.)).rounded_full().bg(p.accent));
@@ -1170,6 +1175,7 @@ impl Desktop {
                     .child(self.details_button(cx))
             }
             Page::Services => row.child(self.service_actions(cx)),
+            Page::Devices => row.child(self.peripheral_controls(cx)),
             Page::Performance => row.child(self.compact_device_controls(cx)),
             Page::Network => {
                 // Every connection on its own, or gathered under its program.
@@ -1444,7 +1450,7 @@ impl Desktop {
         self.open_popup_with_anchor(items, at, Some(anchor), window, cx);
     }
     pub(in crate::frontend) fn has_search(&self) -> bool {
-        self.nav.page.is_list()
+        self.nav.page.is_list() || self.nav.page == Page::Devices
     }
     /// Whether the process page moves its controls into the "⋯" menu: while
     /// the regular bar, as last measured at this width and navigation, would
@@ -1467,7 +1473,7 @@ impl Desktop {
         }
         matches!(
             self.nav.page,
-            Page::Processes | Page::Services | Page::Network | Page::History
+            Page::Processes | Page::Services | Page::Network | Page::Devices | Page::History
         ) || (self.nav.page == Page::Performance && self.compact_device_layout(window))
     }
     /// The update state the toolbar's update button shows, if it shows one.

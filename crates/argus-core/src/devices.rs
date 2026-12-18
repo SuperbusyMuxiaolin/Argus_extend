@@ -10,7 +10,7 @@ pub use native::{WindowsDevices, monitor::Monitor};
 #[cfg(any(windows, test))]
 mod receiver;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Kind {
     Mouse,
     Keyboard,
@@ -19,13 +19,13 @@ pub enum Kind {
     Gamepad,
     Audio,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Transport {
     Bluetooth,
     Usb,
     Receiver,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Connection {
     Connected,
     Disconnected,

@@ -135,7 +135,7 @@
 - `info` 须给出 `version`。省略 `build` 时，显示的版本取 `version`；省略 `buildKind` 时，按显示的版本推断。
 - 历史页的 `historyPoints` 与 `historyTable` 除宿主回答的字段外，另给出所问的窗口：`from`、`to`，`historyPoints` 另有分桶起点 `origin`。`historyFrame` 为 `null` 表示该时刻没有记录，`historyRange` 为 `null` 表示尚无任何记录。
 - 历史页针对单个时刻、通道或范围的查询不能由 `data` 给出，会被拒绝：`historyTip`、`historyOverview`、`historyTrends`、`historyAhead.<范围>` 与 `historyCurve.<读数>`。
-- `data` 另接受界面自己的四项状态：`diskReadsHeld`、`skippedRequest`、`historyMoveTo` 与 `historyMoveRecords`。
+- `data` 另接受界面状态 `diskReadsHeld`、`skippedRequest`、`historyMoveTo`、`historyMoveRecords` 与 `peripherals`。外设数组每项包含 `id`、`name`、`kind`、`transport` 和 `connection`。已连接设备可提供 `percent`（0 至 100）和可选的 `charging`。
 - 模拟快照文件的顶层键按 `data` 的规则读取。其中只供脚本使用的键（如 `historySeries`）被忽略，被拒绝的键同样输出 `ui-control-refused`，`control` 为 `fixture`。
 - `sample`：`{ "at"?, "set"? }`。`at` 为相对当前时刻的毫秒数；`set` 以 JSON Pointer 为键改写字段，可补入快照省略的字段，上级也不存在的路径被忽略。模拟快照中，`appWindow` 为 `true` 的进程另可设 `windowState`（`normal`、`minimized` 或 `maximized`，省略时为 `normal`），用于核对进程右键菜单的**窗口**子菜单。
 - `hold`：`{ "command", "cache"?, "args"? }`。`cache` 是回答保存所用的名称，取值同 `data` 的键；`resolve` 的 `cache` 相同。
@@ -307,6 +307,8 @@
 容量表示容器可容纳元素的空间。Windows 私有提交和工作集仍以窗口探针的进程读数为准。
 
 ## 布局检查的字段
+
+模拟设备页的 `inspectLayout.peripherals` 按列表顺序返回名称 `name`、星标 `starred`、隐藏状态 `hidden` 和电量 `level`，其他场景返回 `null`。
 
 `ui-layout` 除 `event` 与 `label` 外的全部顶层字段见下表，按界面的部分排列。各字段的下级字段见用到它们的步骤文件的 `about`。
 

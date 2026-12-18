@@ -11,6 +11,7 @@
     "services": "服務",
     "startup": "啟動",
     "network": "連線",
+    "devices": "裝置",
     "history": "歷程記錄",
     "components": "元件",
     "settings": "設定",
@@ -109,5 +110,25 @@
     "label": "選取視窗定位處理程序",
     "hint": "按住並拖曳至目標視窗，放開後定位所屬處理程序",
     "dragNotice": "按住並將準星拖曳至目標視窗，放開後定位所屬處理程序。"
+  },
+  "devices": {
+    "search": "搜尋裝置名稱或類型",
+    "link": "連線方式",
+    "bluetooth": "藍牙",
+    "receiver": "無線接收器",
+    "mouse": "滑鼠",
+    "keyboard": "鍵盤",
+    "headset": "耳機",
+    "speaker": "喇叭",
+    "gamepad": "控制器",
+    "audio": "音訊裝置",
+    "rename": "設定別名",
+    "show": "顯示已隱藏的裝置",
+    "restore": "恢復顯示",
+    "star": "加上星號",
+    "unstar": "移除星號",
+    "noReply": "沒有回應",
+    "empty": "沒有可顯示的裝置",
+    "summary": "已連線 {count} 部裝置"
   }
 }

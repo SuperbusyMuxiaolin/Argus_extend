@@ -11,6 +11,7 @@
     "services": "서비스",
     "startup": "시작 프로그램",
     "network": "연결",
+    "devices": "장치",
     "history": "기록",
     "components": "구성 요소",
     "settings": "설정",
@@ -109,5 +110,25 @@
     "label": "창으로 프로세스 찾기",
     "hint": "길게 눌러 대상 창으로 드래그한 뒤 놓으면 해당 프로세스를 찾습니다",
     "dragNotice": "조준선을 길게 눌러 대상 창으로 드래그한 뒤 놓으면 해당 프로세스를 찾습니다."
+  },
+  "devices": {
+    "search": "이름 또는 유형 검색",
+    "link": "연결 방식",
+    "bluetooth": "Bluetooth",
+    "receiver": "무선 수신기",
+    "mouse": "마우스",
+    "keyboard": "키보드",
+    "headset": "헤드폰",
+    "speaker": "스피커",
+    "gamepad": "게임패드",
+    "audio": "오디오 장치",
+    "rename": "별칭 설정",
+    "show": "숨긴 장치 표시",
+    "restore": "숨김 해제",
+    "star": "즐겨찾기에 추가",
+    "unstar": "즐겨찾기에서 제거",
+    "noReply": "응답 없음",
+    "empty": "표시할 장치 없음",
+    "summary": "연결된 장치 {count}개"
   }
 }

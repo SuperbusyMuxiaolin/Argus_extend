@@ -11,6 +11,7 @@
     "services": "サービス",
     "startup": "スタートアップ",
     "network": "接続",
+    "devices": "デバイス",
     "history": "履歴",
     "components": "コンポーネント",
     "settings": "設定",
@@ -111,5 +112,25 @@
     "label": "ウィンドウからプロセスを特定",
     "hint": "押したまま対象のウィンドウへドラッグし、離すと所有プロセスを表示します",
     "dragNotice": "照準を押したまま対象のウィンドウへドラッグし、離すと所有プロセスを表示します。"
+  },
+  "devices": {
+    "search": "デバイス名または種類で検索",
+    "link": "接続方法",
+    "bluetooth": "Bluetooth",
+    "receiver": "無線レシーバー",
+    "mouse": "マウス",
+    "keyboard": "キーボード",
+    "headset": "ヘッドホン",
+    "speaker": "スピーカー",
+    "gamepad": "ゲームパッド",
+    "audio": "オーディオ機器",
+    "rename": "別名を設定",
+    "show": "非表示のデバイスを表示",
+    "restore": "再表示",
+    "star": "お気に入りに追加",
+    "unstar": "お気に入りから削除",
+    "noReply": "応答なし",
+    "empty": "表示するデバイスがありません",
+    "summary": "接続済み {count} 台"
   }
 }

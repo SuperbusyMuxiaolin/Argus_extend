@@ -1,0 +1,26 @@
+{
+  "about": "核对设备页的数字快捷键、列表排序、搜索、星标、别名编辑与隐藏恢复，捕获深浅主题和窄窗口。",
+  "window": [1120, 680],
+  "steps": [
+    {"control":{"theme":"light","keys":["ctrl-0"]},"inspect":"layout","label":"devices","expect":{"page":"devices","peripherals.0.name":"Arc M2","peripherals.1.level":18,"peripherals.3.level":null},"capture":"light"},
+    {"control":{"hoverAnchor":"device-edit-0"},"wait":180,"capture":"actions"},
+    {"control":{"clickAnchor":"devices-sort-Battery"},"inspect":"layout","label":"low","expect":{"peripherals.0.name":"Buds Air"}},
+    {"control":{"clickAnchor":"device-star-1"},"inspect":"layout","label":"star","expect":{"peripherals.0.name":"Arc M2","peripherals.0.starred":true}},
+    {"control":{"clickAnchor":"device-edit-0"}},
+    {"control":{"formValues":{"deviceAlias":"工作鼠标"}},"capture":"editing"},
+    {"control":{"clickAnchor":"device-save"},"inspect":"layout","label":"renamed","expect":{"peripherals.0.name":"工作鼠标"}},
+    {"control":{"clickAnchor":"device-edit-0"}},
+    {"control":{"formValues":{"deviceAlias":"放弃更改"}}},
+    {"control":{"keys":["escape"]},"inspect":"layout","label":"cancelled","expect":{"peripherals.0.name":"工作鼠标"}},
+    {"control":{"query":"arc"},"inspect":"layout","label":"search","expect":{"peripherals.0.name":"工作鼠标"}},
+    {"control":{"query":"absent-xyz"},"inspect":"layout","label":"empty","expect":{"peripherals":[]},"capture":"empty"},
+    {"control":{"query":""}},
+    {"control":{"clickAnchor":"device-hide-0"},"inspect":"layout","label":"hidden","expect":{"peripherals.0.name":"Buds Air"}},
+    {"control":{"clickAnchor":"devices-hidden"},"inspect":"layout","label":"reveal","expect":{"peripherals.3.hidden":true},"capture":"hidden"},
+    {"control":{"clickAnchor":"device-hide-3"},"inspect":"layout","label":"restored","expect":{"peripherals.0.hidden":false}},
+    {"control":{"keys":["ctrl-6"]},"inspect":"layout","label":"history","expect":{"page":"history"}},
+    {"control":{"keys":["ctrl-shift-tab"],"theme":"dark"},"inspect":"layout","label":"return","expect":{"page":"devices","peripherals.0.name":"工作鼠标","peripherals.0.starred":true},"capture":"dark"},
+    {"probe":"size 640 480","capture":"narrow"},
+    {"control":{"preference":{"fontSize":20,"uiScale":125}},"probe":"size 900 650","capture":"large"}
+  ]
+}

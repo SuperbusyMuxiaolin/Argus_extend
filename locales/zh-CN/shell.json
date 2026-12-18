@@ -11,6 +11,7 @@
     "services": "服务",
     "startup": "启动",
     "network": "连接",
+    "devices": "设备",
     "history": "历史",
     "components": "组件",
     "settings": "设置",
@@ -109,5 +110,25 @@
     "label": "拾取窗口定位进程",
     "hint": "按住并拖动到目标窗口，松开后定位所属进程",
     "dragNotice": "按住并拖动准星到目标窗口，松开后定位所属进程。"
+  },
+  "devices": {
+    "search": "搜索设备名称或类型",
+    "link": "连接方式",
+    "bluetooth": "蓝牙",
+    "receiver": "无线接收器",
+    "mouse": "鼠标",
+    "keyboard": "键盘",
+    "headset": "耳机",
+    "speaker": "音箱",
+    "gamepad": "手柄",
+    "audio": "音频设备",
+    "rename": "设置别名",
+    "show": "显示已隐藏的设备",
+    "restore": "恢复显示",
+    "star": "添加星标",
+    "unstar": "取消星标",
+    "noReply": "未响应",
+    "empty": "没有可显示的设备",
+    "summary": "已连接 {count} 台设备"
   }
 }

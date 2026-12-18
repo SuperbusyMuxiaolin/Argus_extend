@@ -11,6 +11,7 @@
     "services": "Services",
     "startup": "Démarrage",
     "network": "Connexions",
+    "devices": "Appareils",
     "history": "Historique",
     "components": "Composants",
     "settings": "Paramètres",
@@ -113,5 +114,25 @@
     "label": "Trouver le processus d’une fenêtre",
     "hint": "Maintenir et faire glisser vers une fenêtre, puis relâcher pour afficher son processus",
     "dragNotice": "Maintenir le réticule enfoncé et le faire glisser vers une fenêtre cible, puis relâcher pour afficher son processus."
+  },
+  "devices": {
+    "search": "Rechercher par nom ou type",
+    "link": "Connexion",
+    "bluetooth": "Bluetooth",
+    "receiver": "Récepteur sans fil",
+    "mouse": "Souris",
+    "keyboard": "Clavier",
+    "headset": "Casque",
+    "speaker": "Enceinte",
+    "gamepad": "Manette",
+    "audio": "Périphérique audio",
+    "rename": "Définir un alias",
+    "show": "Afficher les appareils masqués",
+    "restore": "Réafficher",
+    "star": "Ajouter aux favoris",
+    "unstar": "Retirer des favoris",
+    "noReply": "Sans réponse",
+    "empty": "Aucun appareil à afficher",
+    "summary": "Appareils connectés · {count}"
   }
 }
