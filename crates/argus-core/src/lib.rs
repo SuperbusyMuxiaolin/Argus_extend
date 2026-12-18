@@ -16,6 +16,7 @@ mod cycles;
 #[cfg(windows)]
 pub mod debugger;
 pub mod details;
+pub mod devices;
 pub mod diagnostics;
 #[cfg(windows)]
 pub mod disk_process;
