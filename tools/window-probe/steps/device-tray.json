@@ -1,0 +1,38 @@
+{
+  "about":"验证设备电量排序、别名、隐藏、充电、提醒去重和无设备时的托盘提示。测试实例只统计提醒，不发送系统通知。",
+  "window":[1120,680],
+  "steps":[
+    {"control":{"page":"devices","theme":"light","windowMotion":"off","pointerOutside":true},"wait":750,"capture":"settings"},
+    {"control":{"trayFlyout":"card"},"wait":850,"inspect":"layout","label":"initial","expect":{"tray.card":true,"tray.batteries.0.percent":18,"tray.batteries.1.percent":76,"tray.batteryNotices":1,"tray.inWork":true},"captureFlyout":"light"},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"clickAnchor":"device-star-0"}},
+    {"control":{"clickAnchor":"device-edit-0"}},
+    {"control":{"formValues":{"deviceAlias":"工作鼠标"}}},
+    {"control":{"clickAnchor":"device-save"}},
+    {"control":{"clickAnchor":"device-hide-1"}},
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"personal","expect":{"tray.batteries":[{"name":"工作鼠标","percent":76,"charging":false}]},"captureFlyout":"one"},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"clickAnchor":"deviceCard"}},
+    {"control":{"clickAnchor":"deviceAlerts"}},
+    {"control":{"data":{"peripherals":[{"id":"c","name":"Keyboard","kind":"Keyboard","transport":"Bluetooth","connection":"Connected","percent":9}]}}},
+    {"control":{"trayFlyout":"card"},"wait":750,"inspect":"layout","label":"off","expect":{"tray.batteries":[],"tray.batteryNotices":1},"captureFlyout":"hints"},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"clickAnchor":"deviceCard"}},
+    {"control":{"clickAnchor":"deviceAlerts"}},
+    {"control":{"theme":"dark","data":{"peripherals":[
+      {"id":"a","name":"Arc M2","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":76},
+      {"id":"c","name":"Keyboard","kind":"Keyboard","transport":"Bluetooth","connection":"Connected","percent":9},
+      {"id":"d","name":"Controller","kind":"Gamepad","transport":"Bluetooth","connection":"Connected","percent":12,"charging":true},
+      {"id":"e","name":"Music","kind":"Headset","transport":"Bluetooth","connection":"Connected","percent":55},
+      {"id":"f","name":"Speaker","kind":"Speaker","transport":"Bluetooth","connection":"Connected","percent":80}
+    ]}}},
+    {"probe":"hide","wait":500},
+    {"control":{"trayFlyout":"card"},"wait":900,"inspect":"layout","label":"grid","expect":{"tray.batteries.0.name":"工作鼠标","tray.batteries.1.percent":9,"tray.batteries.2.charging":true,"tray.batteries.3.percent":55,"tray.batteryNotices":2,"tray.inWork":true},"captureFlyout":"dark"},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"data":{"peripherals":[{"id":"c","name":"Keyboard","kind":"Keyboard","transport":"Bluetooth","connection":"Connected","percent":8}]}}},
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"dedup","expect":{"tray.batteries.0.percent":8,"tray.batteryNotices":2}},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"data":{"peripherals":[]}}},
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"empty","expect":{"tray.batteries":[],"tray.batteryNotices":2},"captureFlyout":"empty"}
+  ]
+}

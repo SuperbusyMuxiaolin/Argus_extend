@@ -115,6 +115,9 @@
     "dragNotice": "Press and drag the crosshair onto a target window, then release to locate its process."
   },
   "devices": {
+    "card": "Show device batteries on the tray card",
+    "alerts": "Notify when device battery drops to 20%",
+    "low": "Low device battery",
     "search": "Search by name or type",
     "link": "Connection",
     "bluetooth": "Bluetooth",

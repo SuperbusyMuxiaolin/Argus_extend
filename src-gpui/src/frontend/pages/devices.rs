@@ -9,10 +9,23 @@ use sha2::{Digest, Sha256};
 pub(in crate::frontend) const ALIAS: &str = "deviceAlias";
 const PREFS: &str = "devicePreferences";
 const SORT: &str = "deviceSort";
+const CARD: &str = "deviceCard";
+const ALERTS: &str = "deviceAlerts";
+
+#[derive(Clone, PartialEq)]
+pub(in crate::frontend) struct TrayBattery {
+    pub glyph: &'static str,
+    pub name: String,
+    pub percent: u8,
+    pub charging: bool,
+}
 
 #[derive(Default)]
 pub(in crate::frontend) struct State {
     monitor: Option<Monitor>,
+    alerts: argus_view_logic::devices::LowBattery,
+    reviewed: Option<Arc<[Device]>>,
+    pub(in crate::frontend) notices: usize,
     pub(in crate::frontend) snapshot: Arc<[Device]>,
     ready: bool,
     show_hidden: bool,
@@ -21,21 +34,16 @@ pub(in crate::frontend) struct State {
 }
 
 impl State {
-    pub(in crate::frontend) fn suspend(&mut self) {
+    fn suspend(&mut self) {
         if self.monitor.take().is_some() {
             self.snapshot = Arc::default();
             self.ready = false;
         }
     }
 
-    pub(in crate::frontend) fn leave(&mut self, fixture: bool) {
-        self.monitor = None;
+    pub(in crate::frontend) fn leave(&mut self) {
         self.editing = None;
         self.show_hidden = false;
-        if !fixture {
-            self.snapshot = Arc::default();
-            self.ready = false;
-        }
     }
 }
 
@@ -98,37 +106,136 @@ fn present<'a>(device: &'a Device, prefs: &Preferences) -> Peripheral<'a> {
 
 impl Desktop {
     pub(in crate::frontend) fn open_peripherals(&mut self, cx: &mut Context<Self>) {
+        self.ensure_monitor(true, cx)
+    }
+
+    fn ensure_monitor(&mut self, active: bool, cx: &mut Context<Self>) {
         if self.options.fixture.is_some() {
             self.peripherals.ready = true;
             return;
         }
-        if self.peripherals.monitor.is_none() && !self.peripherals.ready {
-            self.peripherals.monitor = Monitor::start().ok();
+        if let Some(worker) = &self.peripherals.monitor {
+            worker.set_active(active);
+        } else if !self.peripherals.ready {
+            self.peripherals.monitor = Monitor::with_activity(active).ok();
             self.peripherals.ready = self.peripherals.monitor.is_none();
             cx.notify();
         }
     }
 
-    pub(in crate::frontend) fn read_peripherals(&mut self, cx: &mut Context<Self>) {
-        let Some(worker) = &self.peripherals.monitor else {
-            return;
-        };
-        let rows = worker.reader().snapshot();
-        if Arc::ptr_eq(&rows, &self.peripherals.snapshot) {
+    pub(in crate::frontend) fn tick_peripherals(&mut self, visible: bool, cx: &mut Context<Self>) {
+        let page = visible && self.nav.page == Page::Devices;
+        let tray = self.held.settings.tray_visible;
+        let card = tray && self.held.settings.tray_card && self.prefs.get(CARD, true);
+        let alerts = tray && self.prefs.get(ALERTS, true);
+        let hovering = card && self.device_card_open(cx);
+        if !page && !card && !alerts {
+            self.peripherals.suspend();
             return;
         }
-        self.peripherals.snapshot = rows;
-        self.peripherals.ready = true;
-        cx.notify();
+        self.ensure_monitor(page || hovering, cx);
+        if let Some(worker) = &self.peripherals.monitor {
+            let rows = worker.reader().snapshot();
+            if !Arc::ptr_eq(&rows, &self.peripherals.snapshot) {
+                self.peripherals.snapshot = rows;
+                self.peripherals.ready = true;
+                if page {
+                    cx.notify();
+                }
+                if hovering {
+                    self.refresh_tray(cx);
+                }
+            }
+        }
+        if !alerts {
+            self.peripherals.reviewed = None;
+            return;
+        }
+        let state = &mut self.peripherals;
+        if state
+            .reviewed
+            .as_ref()
+            .is_some_and(|old| Arc::ptr_eq(old, &state.snapshot))
+        {
+            return;
+        }
+        state.reviewed = Some(state.snapshot.clone());
+        let prefs = self.prefs.get(PREFS, Preferences::new());
+        let mut warnings = Vec::new();
+        for device in state.snapshot.iter() {
+            let row = present(device, &prefs);
+            if let Some(b) = device.battery
+                && state.alerts.check(&row)
+            {
+                warnings.push(format!("{} {}%", row.name, b.percent));
+            }
+        }
+        if !warnings.is_empty() {
+            state.notices += 1;
+            if !self.options.test && self.options.fixture.is_none() {
+                crate::shell::notify_devices(&label("shell.devices.low"), &warnings.join(" · "));
+            }
+        }
+    }
+
+    pub(in crate::frontend) fn tray_batteries(&self) -> Vec<TrayBattery> {
+        if !self.prefs.get(CARD, true) {
+            return Vec::new();
+        }
+        let prefs = self.prefs.get(PREFS, Preferences::new());
+        let mut rows: Vec<_> = self
+            .peripherals
+            .snapshot
+            .iter()
+            .map(|d| present(d, &prefs))
+            .collect();
+        argus_view_logic::devices::tray_rows(&mut rows);
+        rows.iter()
+            .filter_map(|row| {
+                let battery = row.device.battery?;
+                let short = row.preference.alias.is_empty()
+                    && rows
+                        .iter()
+                        .filter(|other| other.device.kind == row.device.kind)
+                        .count()
+                        == 1;
+                Some(TrayBattery {
+                    glyph: kind_info(row.device.kind).0,
+                    name: if short {
+                        row.kind.clone()
+                    } else {
+                        row.name.clone()
+                    },
+                    percent: battery.percent,
+                    charging: battery.charging == Some(true),
+                })
+            })
+            .collect()
     }
 
     pub(in crate::frontend) fn peripheral_controls(&self, cx: &Context<Self>) -> Div {
         let showing = self.peripherals.show_hidden;
         let show = label("shell.devices.show");
         let refresh = label("details.inspector.refresh");
+        let toggle = |key: &'static str, glyph: &'static str, title: &'static str| {
+            let enabled = self.prefs.get(key, true);
+            let text = label(title);
+            self.tool_face(key, "", Some(glyph), enabled)
+                .selected(enabled)
+                .child(anchor_probe(key, self.nav.anchors.clone()))
+                .accessibility_label(text.clone())
+                .tooltip(move |w, cx| widgets::tooltip(text.clone(), w, cx))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.prefs.set(key, !enabled);
+                    this.peripherals.reviewed = None;
+                    cx.notify();
+                }))
+        };
         div()
             .flex()
             .gap(px(8.))
+            .child(toggle(CARD, "TrayIcon", "shell.devices.card"))
+            .child(toggle(ALERTS, "BellIcon", "shell.devices.alerts"))
             .child(
                 self.tool_face(
                     "devices-hidden",
@@ -175,6 +282,7 @@ impl Desktop {
             prefs.remove(key);
         }
         self.prefs.set(PREFS, prefs);
+        self.peripherals.reviewed = None;
         cx.notify();
     }
 

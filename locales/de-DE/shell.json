@@ -115,6 +115,9 @@
     "dragNotice": "Fadenkreuz gedrückt halten, auf ein Zielfenster ziehen und loslassen, um den Prozess anzuzeigen."
   },
   "devices": {
+    "card": "Akkustand der Geräte auf der Infokarte anzeigen",
+    "alerts": "Bei 20 % Akkustand benachrichtigen",
+    "low": "Geräteakku fast leer",
     "search": "Gerätename oder Typ suchen",
     "link": "Verbindung",
     "bluetooth": "Bluetooth",

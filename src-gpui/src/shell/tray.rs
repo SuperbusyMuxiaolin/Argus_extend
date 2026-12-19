@@ -39,6 +39,7 @@ pub(super) struct Notification {
     /// Counts up from 1: a notification the icon has shown is not shown again
     /// when the state is written for something else.
     pub number: u64,
+    pub devices: bool,
     pub title: String,
     pub text: String,
 }
@@ -253,6 +254,10 @@ impl Worker {
     /// Shows a Windows notification from the icon, once. A hidden icon
     /// shows none, nor keeps it for when it shows again.
     pub fn notify(&self, title: &str, text: &str) {
+        self.notify_for(title, text, false);
+    }
+
+    pub fn notify_for(&self, title: &str, text: &str, devices: bool) {
         self.update(|state, _, _| {
             if state.hidden {
                 return false;
@@ -260,6 +265,7 @@ impl Worker {
             let number = state.notification.as_ref().map_or(0, |n| n.number) + 1;
             state.notification = Some(Notification {
                 number,
+                devices,
                 title: title.to_owned(),
                 text: text.to_owned(),
             });

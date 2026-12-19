@@ -97,6 +97,8 @@
 
 模拟快照下，表格导出结果由 `inspectLayout.tableCsv` 提供，设备页只读取模拟外设并通过 `inspectLayout.peripherals` 返回可见行，见[布局检查的字段](gpui/test-controls.md#布局检查的字段)。
 
+托盘浮窗通过 `tray.batteries` 报告设备电量，通过 `tray.batteryNotices` 报告低电量提醒次数。测试实例不发送真实系统提醒。
+
 ## 语言
 
 `ARGUS_LOCALE` 的取值为语言标签，如 `en-US`。它设定开发脚本提示所用的语言，以及尚未设定语言的进程（`cargo test`、句柄扫描子进程）的初始语言。

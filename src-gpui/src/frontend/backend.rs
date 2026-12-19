@@ -502,6 +502,7 @@ impl Desktop {
                 HostEvent::Restored(info) => self.restored(&info, window, cx),
                 HostEvent::HotkeyChanged => self.hotkey_changed(window, cx),
                 HostEvent::ShowUpdate => self.open_dialog("update", json!({}), window, cx),
+                HostEvent::ShowDevices => self.act(FrontendAction::Page(Page::Devices), window, cx),
                 HostEvent::TrayPanel(anchor) => {
                     self.tray_flyout(super::tray::Kind::Panel, anchor, window, cx)
                 }
@@ -1272,7 +1273,7 @@ impl Desktop {
                     .queries
                     .insert(self.nav.page, self.process.query.clone());
                 if self.nav.page == Page::Devices && page != Page::Devices {
-                    self.peripherals.leave(self.options.fixture.is_some());
+                    self.peripherals.leave();
                 }
                 self.nav.page = page;
                 if page != Page::Components && self.overlay.color_picker.is_some() {

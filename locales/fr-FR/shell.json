@@ -116,6 +116,9 @@
     "dragNotice": "Maintenir le réticule enfoncé et le faire glisser vers une fenêtre cible, puis relâcher pour afficher son processus."
   },
   "devices": {
+    "card": "Afficher la batterie des appareils dans la zone de notification",
+    "alerts": "Avertir lorsque la batterie descend à 20 %",
+    "low": "Batterie faible",
     "search": "Rechercher par nom ou type",
     "link": "Connexion",
     "bluetooth": "Bluetooth",

@@ -66,7 +66,7 @@ fn monitor() -> std::io::Result<()> {
     }
     let before = memory()?;
     let start = Instant::now();
-    let worker = Monitor::start()?;
+    let worker = Monitor::with_activity(!std::env::args().any(|a| a == "--background"))?;
     let reader = worker.reader();
     let mut last = reader.snapshot();
     let seconds = std::env::args()

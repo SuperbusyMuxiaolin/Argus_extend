@@ -18,10 +18,16 @@ pub struct Monitor {
     view: Devices,
     wake: SyncSender<()>,
     stop: Arc<AtomicBool>,
+    active: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
 impl Monitor {
     pub fn start() -> std::io::Result<Self> {
+        Self::with_activity(true)
+    }
+    pub fn with_activity(foreground: bool) -> std::io::Result<Self> {
+        let active = Arc::new(AtomicBool::new(foreground));
+        let live = active.clone();
         let mut tracker = Tracker::new(WindowsDevices::default());
         let view = tracker.reader();
         let (wake, events) = sync_channel(1);
@@ -39,7 +45,8 @@ impl Monitor {
                 );
                 let _ = tracker.refresh(true);
                 while !shutdown.load(Ordering::Acquire) {
-                    match events.recv_timeout(Duration::from_secs(2)) {
+                    let fast = live.load(Ordering::Acquire);
+                    match events.recv_timeout(Duration::from_secs(if fast { 2 } else { 120 })) {
                         Ok(()) if !shutdown.load(Ordering::Acquire) => {
                             // Multiple interfaces may arrive for the same peripheral.
                             thread::sleep(Duration::from_millis(250));
@@ -52,7 +59,14 @@ impl Monitor {
                             }
                             let _ = tracker.refresh(true);
                         }
-                        Err(RecvTimeoutError::Timeout) => tracker.poll_links(),
+                        Err(RecvTimeoutError::Timeout) if fast => {
+                            if live.load(Ordering::Acquire) {
+                                tracker.poll_links();
+                            }
+                        }
+                        Err(RecvTimeoutError::Timeout) => {
+                            let _ = tracker.refresh(true);
+                        }
                         _ => break,
                     }
                 }
@@ -61,6 +75,7 @@ impl Monitor {
             view,
             wake,
             stop,
+            active,
             worker: Some(worker),
         })
     }
@@ -69,6 +84,12 @@ impl Monitor {
     }
     pub fn refresh(&self) {
         let _ = self.wake.try_send(());
+    }
+    /// Wake on entry, but do not send a second HID request when leaving.
+    pub fn set_active(&self, active: bool) {
+        if !self.active.swap(active, Ordering::AcqRel) && active {
+            self.refresh();
+        }
     }
     /// Also wait for outstanding I/O, e.g. in tests. Drop alone never blocks the UI.
     pub fn shutdown(mut self) -> thread::Result<()> {

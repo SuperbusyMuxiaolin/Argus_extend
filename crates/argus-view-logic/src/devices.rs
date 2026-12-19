@@ -92,6 +92,53 @@ pub fn order(rows: &mut [Row<'_>], sort: Sort) {
     });
 }
 
+/// A brief radio dropout, charge bounce or page change must not repeat a warning.
+#[derive(Default)]
+pub struct LowBattery {
+    warned: std::collections::VecDeque<String>,
+}
+impl LowBattery {
+    pub fn check(&mut self, row: &Row<'_>) -> bool {
+        let Some(b) = row.device.battery else {
+            return false;
+        };
+        if row.device.connection != Connection::Connected {
+            return false;
+        }
+        if b.percent >= 25 {
+            self.warned.retain(|k| k != &row.key);
+        }
+        if row.preference.hidden
+            || b.charging == Some(true)
+            || b.percent > 20
+            || self.warned.contains(&row.key)
+        {
+            return false;
+        }
+        if self.warned.len() >= 128 {
+            self.warned.pop_front();
+        }
+        self.warned.push_back(row.key.clone());
+        true
+    }
+}
+
+pub fn tray_rows<'a>(rows: &mut Vec<Row<'a>>) {
+    rows.retain(|r| {
+        !r.preference.hidden
+            && r.device.connection == Connection::Connected
+            && r.device.battery.is_some()
+    });
+    order(
+        rows,
+        Sort {
+            column: Column::Battery,
+            descending: false,
+        },
+    );
+    rows.truncate(4);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +168,35 @@ mod tests {
             transport: "USB".into(),
             status: String::new(),
         }
+    }
+    #[test]
+    fn alerts_wait_for_recovery_and_skip_charging_or_hidden_devices() {
+        let mut alerts = LowBattery::default();
+        let mut d = device(Some(20));
+        let mut hidden = row(&d);
+        hidden.preference.hidden = true;
+        assert!(!alerts.check(&hidden));
+        d.battery.as_mut().unwrap().charging = Some(true);
+        assert!(!alerts.check(&row(&d)));
+        assert!(alerts.check(&row(&device(Some(20)))));
+        for percent in [None, Some(21), Some(19), Some(24), Some(10), Some(25)] {
+            assert!(!alerts.check(&row(&device(percent))));
+        }
+        assert!(alerts.check(&row(&device(Some(0)))));
+    }
+    #[test]
+    fn tray_prioritizes_favorites_then_lowest_charge() {
+        let list = [90, 10, 15, 5, 60, 20, 1].map(|n| device(Some(n)));
+        let mut rows: Vec<_> = list.iter().map(row).collect();
+        rows[0].preference.starred = true;
+        rows[6].preference.hidden = true;
+        tray_rows(&mut rows);
+        assert_eq!(
+            rows.iter()
+                .map(|r| r.device.battery.unwrap().percent)
+                .collect::<Vec<_>>(),
+            [90, 5, 10, 15]
+        );
     }
     #[test]
     fn alias_keeps_original_searchable_and_hidden_is_opt_in() {

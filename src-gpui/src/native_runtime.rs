@@ -119,6 +119,7 @@ pub enum HostEvent {
     Restored(RestoredInfo),
     HotkeyChanged,
     ShowUpdate,
+    ShowDevices,
     TrayPanel(crate::tray_anchor::Anchor),
     TrayCard {
         open: bool,
@@ -173,6 +174,7 @@ impl HostEvent {
             Self::Restored(_) => "argus-restored",
             Self::HotkeyChanged => "argus-hotkey-changed",
             Self::ShowUpdate => "argus-show-update",
+            Self::ShowDevices => "argus-show-devices",
             Self::TrayPanel(_) => "argus-tray-panel",
             Self::TrayCard { .. } => "argus-tray-card",
             Self::TrayDismiss => "argus-tray-dismiss",

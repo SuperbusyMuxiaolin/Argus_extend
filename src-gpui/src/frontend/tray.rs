@@ -185,6 +185,7 @@ pub(in crate::frontend) struct Tile {
 /// What a flyout shows, taken from the desktop with each sample.
 #[derive(Clone, Default, PartialEq)]
 pub(in crate::frontend) struct Readings {
+    batteries: Vec<pages::devices::TrayBattery>,
     cpu: f64,
     memory: f64,
     gpu: Option<f64>,
@@ -890,6 +891,71 @@ impl Flyout {
             .into_any_element()
     }
 
+    fn battery_grid(&self, p: Palette) -> Div {
+        let cells = &self.readings.batteries;
+        let cell = |item: &pages::devices::TrayBattery| {
+            let ink = match item.percent {
+                _ if item.charging => p.network,
+                0..=10 => p.danger,
+                11..=20 => p.io,
+                _ => p.ink,
+            };
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(5.))
+                .child(
+                    icon(
+                        if item.charging {
+                            "BoltIcon"
+                        } else {
+                            item.glyph
+                        },
+                        if item.charging { ink } else { p.muted },
+                    )
+                    .size(px(14.))
+                    .flex_shrink_0(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(p.muted)
+                        .child(item.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .font_features(theme::tabular())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(ink)
+                        .child(format!("{}%", item.percent)),
+                )
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(7.))
+            .children(cells.chunks(2).map(|pair| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(9.))
+                    .child(cell(&pair[0]))
+                    .when(cells.len() > 1, |row| {
+                        row.child(div().w(px(1.)).h(px(12.)).bg(if pair.len() == 2 {
+                            p.stroke
+                        } else {
+                            p.stroke.opacity(0.)
+                        }))
+                        .child(pair.get(1).map(cell).unwrap_or_else(|| div().flex_1()))
+                    })
+            }))
+    }
+
     fn card(&self, p: Palette, window: &Window, cx: &App) -> Div {
         let r = &self.readings;
         // The names share one column as wide as the longest in this language
@@ -1009,7 +1075,7 @@ impl Flyout {
                     ),
             )
             .child(div().h(px(1.)).mx(px(-12.)).my(px(10.)).bg(p.stroke))
-            .child(
+            .child(if r.batteries.is_empty() {
                 div()
                     .flex()
                     .flex_col()
@@ -1020,8 +1086,10 @@ impl Flyout {
                         "components.card.rightMenu"
                     } else {
                         "components.card.rightPanel"
-                    })),
-            )
+                    }))
+            } else {
+                self.battery_grid(p)
+            })
     }
 
     /// The readings the taskbar monitor has no room for, while the pointer
@@ -1541,6 +1609,8 @@ impl Desktop {
             "monitor":flyout.showing(Some(Kind::Monitor)),
             "adjust":flyout.showing(Some(Kind::Adjust)),
             "card":flyout.showing(Some(Kind::Card)),
+            "batteries":flyout.readings.batteries.iter().map(|b|json!({"name":if self.options.fixture.is_some(){Some(&b.name)}else{None},"percent":b.percent,"charging":b.charging})).collect::<Vec<_>>(),
+            "batteryNotices":self.peripherals.notices,
             "cut":flyout.showing(Some(Kind::Cut)),
             "detail":detail,
             "detailMenu":flyout.detail_menu.is_some(),
@@ -1563,10 +1633,23 @@ impl Desktop {
 
     /// What the flyouts show now. `full_panel` adds the four 60-sample curves
     /// and the three busiest processes that only the quick panel displays.
+    pub(in crate::frontend) fn device_card_open(&self, cx: &App) -> bool {
+        self.tray
+            .open
+            .as_ref()
+            .is_some_and(|open| open.flyout.read(cx).showing(Some(Kind::Card)))
+    }
+
     fn tray_readings(&self, full_panel: bool) -> Readings {
+        let batteries = if full_panel {
+            Vec::new()
+        } else {
+            self.tray_batteries()
+        };
         let menu = self.held.settings.tray_menu == TrayMenu::Menu;
         let Some(snapshot) = self.snapshot.as_ref() else {
             return Readings {
+                batteries,
                 paused: self.paused,
                 version: if full_panel {
                     format!("v{}", self.shown_version())
@@ -1609,6 +1692,7 @@ impl Desktop {
             .and_then(|status| status.version.clone());
         if !full_panel {
             return Readings {
+                batteries,
                 cpu: f64::from(sys.cpu),
                 memory: mem_used / mem_total * 100.,
                 gpu: gpu.map(|g| f64::from(g.util)),
@@ -1708,6 +1792,7 @@ impl Desktop {
             })
             .collect();
         Readings {
+            batteries,
             cpu: f64::from(sys.cpu),
             memory: mem_used / mem_total * 100.,
             gpu: gpu.map(|g| f64::from(g.util)),

@@ -116,6 +116,9 @@
     "dragNotice": "Mantener pulsada la mira y arrastrarla hasta una ventana de destino; soltar para localizar su proceso."
   },
   "devices": {
+    "card": "Mostrar la batería de los dispositivos en la tarjeta de la bandeja",
+    "alerts": "Avisar cuando la batería baje al 20 %",
+    "low": "Batería baja del dispositivo",
     "search": "Buscar por nombre o tipo",
     "link": "Conexión",
     "bluetooth": "Bluetooth",

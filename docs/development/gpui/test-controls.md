@@ -310,6 +310,8 @@
 
 模拟设备页的 `inspectLayout.peripherals` 按列表顺序返回名称 `name`、星标 `starred`、隐藏状态 `hidden` 和电量 `level`，其他场景返回 `null`。
 
+托盘浮窗的 `tray.batteries` 返回电量 `percent`、充电状态 `charging` 和显示名称 `name`（仅模拟数据提供名称）。`tray.batteryNotices` 统计触发的低电量提醒次数。测试实例不发送真实系统提醒。
+
 `ui-layout` 除 `event` 与 `label` 外的全部顶层字段见下表，按界面的部分排列。各字段的下级字段见用到它们的步骤文件的 `about`。
 
 <details>

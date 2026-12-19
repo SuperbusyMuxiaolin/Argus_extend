@@ -71,6 +71,7 @@ struct ShellRuntime {
     pub(super) right_press: Mutex<Option<Instant>>,
     pub(super) card_due: Mutex<Option<Anchor>>,
     pub(super) card_open: AtomicBool,
+    pub(super) device_notice: AtomicBool,
     /// The card of the readings the taskbar monitor has no room for was
     /// asked for, and not sent away since.
     pub(super) taskbar_card: AtomicBool,
@@ -104,6 +105,7 @@ impl ShellRuntime {
             right_press: Mutex::new(None),
             card_due: Mutex::new(None),
             card_open: AtomicBool::new(false),
+            device_notice: AtomicBool::new(false),
             taskbar_card: AtomicBool::new(false),
             tray_delay: OnceLock::new(),
             active_app: AtomicIsize::new(0),
@@ -803,6 +805,12 @@ pub(super) fn fill_wide(field: &mut [u16], text: &str) {
     }
     if let Some(end) = field.get_mut(at) {
         *end = 0;
+    }
+}
+
+pub fn notify_devices(title: &str, text: &str) {
+    if let Some(worker) = RUNTIME.tray.lock().unwrap().clone() {
+        worker.notify_for(title, text, true);
     }
 }
 

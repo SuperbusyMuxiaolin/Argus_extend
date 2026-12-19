@@ -422,9 +422,12 @@ fn tray_callback(app: &Host, hwnd: HWND, w: WPARAM, l: LPARAM) {
         TrayAction::Press => mark_right_press(),
         TrayAction::Notification => {
             close_card();
-            // The dialog first: the window coming back then finds it open
-            // and says nothing about the background refresh rate.
-            app.emit(HostEvent::ShowUpdate);
+            // The shell associates a balloon click with the icon, not a message id.
+            app.emit(if RUNTIME.device_notice.load(Ordering::Acquire) {
+                HostEvent::ShowDevices
+            } else {
+                HostEvent::ShowUpdate
+            });
             show_main(app);
         }
     }

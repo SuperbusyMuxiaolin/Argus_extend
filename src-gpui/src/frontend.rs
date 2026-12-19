@@ -842,14 +842,12 @@ impl Desktop {
                             return;
                         }
                         this.tick_ui(window, cx);
-                        if this.host.get_window("main").is_some_and(|w| {
+                        let visible = this.host.get_window("main").is_some_and(|w| {
                             w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)
-                        }) {
+                        });
+                        this.tick_peripherals(visible, cx);
+                        if visible {
                             this.hidden_since = None;
-                            if this.nav.page == Page::Devices {
-                                this.open_peripherals(cx);
-                                this.read_peripherals(cx);
-                            }
                             if this.last_poll.elapsed() >= this.poll_interval() {
                                 this.last_poll = Instant::now();
                                 this.poll_page(window, cx);
@@ -871,7 +869,6 @@ impl Desktop {
                                 );
                             }
                         } else {
-                            this.peripherals.suspend();
                             this.release_hidden_memory(window, cx);
                         }
                         if last_memory

@@ -649,6 +649,9 @@ impl NativeTray {
                 self.generation = Some(update.generation);
                 if let Some(notification) = notification {
                     self.notified = notification.number;
+                    RUNTIME
+                        .device_notice
+                        .store(notification.devices, Ordering::Release);
                 }
                 true
             }
@@ -798,6 +801,7 @@ mod tray_tests {
             look: TrayIcon::Logo,
             notification: Some(tray::Notification {
                 number: 1,
+                devices: false,
                 title: "Argus 1.2.0 已准备就绪".into(),
                 text: "更".repeat(300),
             }),
@@ -822,6 +826,24 @@ mod tray_tests {
         }
         // Refused (both attempts carried it), taken, then not sent again.
         assert_eq!(carried, [true, true, true, false]);
+
+        // A battery warning redirects clicks only once accepted. The next
+        // update must switch them back, even if the icon itself is unchanged.
+        let mut notice = update;
+        for (number, devices, accepted, expected) in [
+            (2, true, false, false),
+            (2, true, true, true),
+            (3, false, true, false),
+        ] {
+            let message = notice.notification.as_mut().unwrap();
+            message.number = number;
+            message.devices = devices;
+            icon.write_with(notice.clone(), |_, _| accepted);
+            assert_eq!(
+                super::RUNTIME.device_notice.load(super::Ordering::Acquire),
+                expected
+            );
+        }
     }
 
     #[test]
@@ -907,6 +929,7 @@ mod tray_tests {
             hidden,
             notification: notification.map(|number| tray::Notification {
                 number,
+                devices: false,
                 title: "update".into(),
                 text: "text".into(),
             }),
