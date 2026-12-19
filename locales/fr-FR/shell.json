@@ -117,7 +117,8 @@
   },
   "devices": {
     "card": "Afficher la batterie des appareils dans la zone de notification",
-    "alerts": "Avertir lorsque la batterie descend à 20 %",
+    "alerts": "Alertes de batterie faible",
+    "atkMouse": "Souris sans fil ATK",
     "low": "Batterie faible",
     "search": "Rechercher par nom ou type",
     "link": "Connexion",

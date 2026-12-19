@@ -33,6 +33,13 @@ impl Receiver {
         self.last = None;
     }
 
+    /// A receiver asleep through two background scans may need the first
+    /// request to wake. Give it one prompt confirmation on return.
+    pub(super) fn resume(&mut self) {
+        self.invalidate();
+        self.failures = 0;
+    }
+
     pub(super) fn sample(
         &mut self,
         now: Instant,
@@ -94,6 +101,21 @@ mod tests {
             assert!(parse(&invalid, t).is_none());
         }
         assert!(parse(&r[..9], t).is_none());
+    }
+    #[test]
+    fn coming_back_from_idle_gives_a_sleeping_receiver_a_prompt_retry() {
+        let t = Instant::now();
+        let mut rx = Receiver::default();
+        rx.sample(t, || None);
+        let later = t + Duration::from_secs(120);
+        assert_eq!(rx.sample(later, || None).0, Connection::Disconnected);
+        rx.resume();
+        assert_eq!(rx.sample(later, || None).0, Connection::Unresponsive);
+        let wake = later + Duration::from_secs(2);
+        assert_eq!(
+            rx.sample(wake, || parse(&report(64, 0, 3888), wake)).0,
+            Connection::Connected
+        );
     }
     #[test]
     fn explicit_refresh_does_not_reuse_a_success_or_backoff() {

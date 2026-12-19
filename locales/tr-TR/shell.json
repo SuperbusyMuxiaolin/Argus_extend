@@ -116,7 +116,8 @@
   },
   "devices": {
     "card": "Tepsi kartında cihaz pillerini göster",
-    "alerts": "Pil düzeyi %20’ye düştüğünde bildir",
+    "alerts": "Düşük pil uyarıları",
+    "atkMouse": "ATK kablosuz fare",
     "low": "Cihaz pili zayıf",
     "search": "Ad veya tür ara",
     "link": "Bağlantı",

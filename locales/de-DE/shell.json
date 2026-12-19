@@ -116,7 +116,8 @@
   },
   "devices": {
     "card": "Akkustand der Geräte auf der Infokarte anzeigen",
-    "alerts": "Bei 20 % Akkustand benachrichtigen",
+    "alerts": "Warnung bei niedrigem Akkustand",
+    "atkMouse": "ATK-Funkmaus",
     "low": "Geräteakku fast leer",
     "search": "Gerätename oder Typ suchen",
     "link": "Verbindung",

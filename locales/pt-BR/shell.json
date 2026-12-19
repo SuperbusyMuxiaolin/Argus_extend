@@ -117,7 +117,8 @@
   },
   "devices": {
     "card": "Mostrar a bateria dos dispositivos no cartão da bandeja",
-    "alerts": "Avisar quando a bateria cair para 20%",
+    "alerts": "Alertas de bateria baixa",
+    "atkMouse": "Mouse sem fio ATK",
     "low": "Bateria fraca do dispositivo",
     "search": "Buscar por nome ou tipo",
     "link": "Conexão",

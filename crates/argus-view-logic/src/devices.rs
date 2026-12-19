@@ -97,20 +97,28 @@ pub fn order(rows: &mut [Row<'_>], sort: Sort) {
 pub struct LowBattery {
     warned: std::collections::VecDeque<String>,
 }
+pub const ALERT_LEVELS: [u8; 4] = [10, 15, 20, 30];
+pub fn alert_level(value: u8) -> u8 {
+    if ALERT_LEVELS.contains(&value) {
+        value
+    } else {
+        20
+    }
+}
 impl LowBattery {
-    pub fn check(&mut self, row: &Row<'_>) -> bool {
+    pub fn check(&mut self, row: &Row<'_>, threshold: u8) -> bool {
         let Some(b) = row.device.battery else {
             return false;
         };
         if row.device.connection != Connection::Connected {
             return false;
         }
-        if b.percent >= 25 {
+        if b.percent >= threshold.saturating_add(5) {
             self.warned.retain(|k| k != &row.key);
         }
         if row.preference.hidden
             || b.charging == Some(true)
-            || b.percent > 20
+            || b.percent > threshold
             || self.warned.contains(&row.key)
         {
             return false;
@@ -175,14 +183,34 @@ mod tests {
         let mut d = device(Some(20));
         let mut hidden = row(&d);
         hidden.preference.hidden = true;
-        assert!(!alerts.check(&hidden));
+        assert!(!alerts.check(&hidden, 20));
         d.battery.as_mut().unwrap().charging = Some(true);
-        assert!(!alerts.check(&row(&d)));
-        assert!(alerts.check(&row(&device(Some(20)))));
+        assert!(!alerts.check(&row(&d), 20));
+        assert!(alerts.check(&row(&device(Some(20))), 20));
         for percent in [None, Some(21), Some(19), Some(24), Some(10), Some(25)] {
-            assert!(!alerts.check(&row(&device(percent))));
+            assert!(!alerts.check(&row(&device(percent)), 20));
         }
-        assert!(alerts.check(&row(&device(Some(0)))));
+        assert!(alerts.check(&row(&device(Some(0))), 20));
+    }
+    #[test]
+    fn each_threshold_has_its_own_recovery_margin() {
+        assert_eq!(alert_level(255), 20);
+        for limit in ALERT_LEVELS {
+            let mut alerts = LowBattery::default();
+            for (delta, expected) in [
+                (1, false),
+                (0, true),
+                (4, false),
+                (0, false),
+                (5, false),
+                (0, true),
+            ] {
+                assert_eq!(
+                    alerts.check(&row(&device(Some(limit + delta))), limit),
+                    expected
+                );
+            }
+        }
     }
     #[test]
     fn tray_prioritizes_favorites_then_lowest_charge() {

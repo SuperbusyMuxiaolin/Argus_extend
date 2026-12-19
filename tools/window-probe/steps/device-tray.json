@@ -13,12 +13,14 @@
     {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"personal","expect":{"tray.batteries":[{"name":"工作鼠标","percent":76,"charging":false}]},"captureFlyout":"one"},
     {"control":{"trayFlyout":"close"}},
     {"control":{"clickAnchor":"deviceCard"}},
-    {"control":{"clickAnchor":"deviceAlerts"}},
+    {"control":{"clickAnchor":"deviceAlerts"},"inspect":"menu","label":"levels","expect":{"state.open":true,"state.items":["关闭","10%","15%","20%","30%"]},"capture":"levels"},
+    {"control":{"keys":["enter"]},"inspect":"menu","label":"disabled","expect":{"state.open":false}},
     {"control":{"data":{"peripherals":[{"id":"c","name":"Keyboard","kind":"Keyboard","transport":"Bluetooth","connection":"Connected","percent":9}]}}},
     {"control":{"trayFlyout":"card"},"wait":750,"inspect":"layout","label":"off","expect":{"tray.batteries":[],"tray.batteryNotices":1},"captureFlyout":"hints"},
     {"control":{"trayFlyout":"close"}},
     {"control":{"clickAnchor":"deviceCard"}},
     {"control":{"clickAnchor":"deviceAlerts"}},
+    {"control":{"keys":["down","enter"]},"inspect":"menu","label":"ten","expect":{"state.open":false}},
     {"control":{"theme":"dark","data":{"peripherals":[
       {"id":"a","name":"Arc M2","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":76},
       {"id":"c","name":"Keyboard","kind":"Keyboard","transport":"Bluetooth","connection":"Connected","percent":9},
@@ -33,6 +35,12 @@
     {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"dedup","expect":{"tray.batteries.0.percent":8,"tray.batteryNotices":2}},
     {"control":{"trayFlyout":"close"}},
     {"control":{"data":{"peripherals":[]}}},
-    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"empty","expect":{"tray.batteries":[],"tray.batteryNotices":2},"captureFlyout":"empty"}
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"empty","expect":{"tray.batteries":[],"tray.batteryNotices":2},"captureFlyout":"empty"},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"data":{"peripherals":[{"id":"g","name":"New","kind":"Mouse","transport":"Bluetooth","connection":"Connected","percent":11}]}}},
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"above-limit","expect":{"tray.batteries.0.percent":11,"tray.batteryNotices":2}},
+    {"control":{"trayFlyout":"close"}},
+    {"control":{"data":{"peripherals":[{"id":"g","name":"New","kind":"Mouse","transport":"Bluetooth","connection":"Connected","percent":10}]}}},
+    {"control":{"trayFlyout":"card"},"wait":700,"inspect":"layout","label":"at-limit","expect":{"tray.batteries.0.percent":10,"tray.batteryNotices":3}}
   ]
 }

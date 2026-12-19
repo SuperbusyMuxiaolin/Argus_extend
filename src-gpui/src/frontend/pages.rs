@@ -555,6 +555,12 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) {
         match key {
+            devices::LEVEL => {
+                if let Some(level) = value.as_u64().and_then(|n| u8::try_from(n).ok()) {
+                    self.set_device_level(level, cx);
+                }
+                return;
+            }
             caption::KEEP_ON_TOP => {
                 self.keep_on_top(value.as_bool().unwrap_or(false));
                 cx.notify();

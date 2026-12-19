@@ -21,6 +21,11 @@
     {"control":{"keys":["ctrl-6"]},"inspect":"layout","label":"history","expect":{"page":"history"}},
     {"control":{"keys":["ctrl-shift-tab"],"theme":"dark"},"inspect":"layout","label":"return","expect":{"page":"devices","peripherals.0.name":"工作鼠标","peripherals.0.starred":true},"capture":"dark"},
     {"probe":"size 640 480","capture":"narrow"},
-    {"control":{"preference":{"fontSize":20,"uiScale":125}},"probe":"size 900 650","capture":"large"}
+    {"control":{"preference":{"fontSize":20,"uiScale":125}},"probe":"size 900 650","capture":"large"},
+    {"control":{"data":{"peripherals":[{"id":"USB\\VID_373B&PID_10C9\\TEST","name":"NK mouse NANO dongle","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":42}]}},"inspect":"layout","label":"receiver","expect":{"peripherals.0.name":"ATK 无线鼠标","peripherals.0.level":42}},
+    {"control":{"query":"nano"},"inspect":"layout","label":"driver-name","expect":{"peripherals.0.name":"ATK 无线鼠标"}},
+    {"control":{"query":"","data":{"peripherals":[{"id":"USB\\VID_373B&PID_10C9\\TEST","name":"NK mouse NANO dongle","kind":"Mouse","transport":"Receiver","connection":"Unresponsive"}]}},"inspect":"layout","label":"sleep","expect":{"peripherals.0.level":null}},
+    {"control":{"data":{"peripherals":[{"id":"USB\\VID_373B&PID_10C9\\TEST","name":"NK mouse NANO dongle","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":45,"charging":true}]}},"inspect":"layout","label":"charging","expect":{"peripherals.0.level":45},"capture":"charging"},
+    {"control":{"data":{"peripherals":[{"id":"USB\\VID_373B&PID_10C8\\TEST","name":"NK mouse NANO dongle","kind":"Mouse","transport":"Receiver","connection":"Connected","percent":60}]}},"inspect":"layout","label":"other-receiver","expect":{"peripherals.0.name":"NK mouse NANO dongle"}}
   ]
 }

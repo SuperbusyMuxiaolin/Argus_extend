@@ -11,6 +11,7 @@ const PREFS: &str = "devicePreferences";
 const SORT: &str = "deviceSort";
 const CARD: &str = "deviceCard";
 const ALERTS: &str = "deviceAlerts";
+pub(in crate::frontend) const LEVEL: &str = "deviceAlertLevel";
 
 #[derive(Clone, PartialEq)]
 pub(in crate::frontend) struct TrayBattery {
@@ -74,6 +75,15 @@ fn present<'a>(device: &'a Device, prefs: &Preferences) -> Peripheral<'a> {
     let kind = label(kind_info(device.kind).1);
     let name = if !preference.alias.is_empty() {
         preference.alias.clone()
+    } else if device.transport == Transport::Receiver
+        && device.kind == Kind::Mouse
+        && device.id.starts_with(r"USB\VID_373B&PID_10C9\")
+        && device
+            .name
+            .trim()
+            .eq_ignore_ascii_case("NK mouse NANO dongle")
+    {
+        label("shell.devices.atkMouse")
     } else if device.name.trim().is_empty() {
         kind.clone()
     } else {
@@ -105,6 +115,19 @@ fn present<'a>(device: &'a Device, prefs: &Preferences) -> Peripheral<'a> {
 }
 
 impl Desktop {
+    fn alert_level(&self) -> u8 {
+        argus_view_logic::devices::alert_level(self.prefs.get(LEVEL, 20))
+    }
+
+    pub(in crate::frontend) fn set_device_level(&mut self, level: u8, cx: &mut Context<Self>) {
+        self.prefs.set(ALERTS, level != 0);
+        if level != 0 {
+            self.prefs
+                .set(LEVEL, argus_view_logic::devices::alert_level(level));
+        }
+        self.peripherals.reviewed = None;
+        cx.notify();
+    }
     pub(in crate::frontend) fn open_peripherals(&mut self, cx: &mut Context<Self>) {
         self.ensure_monitor(true, cx)
     }
@@ -134,38 +157,42 @@ impl Desktop {
             return;
         }
         self.ensure_monitor(page || hovering, cx);
-        if let Some(worker) = &self.peripherals.monitor {
-            let rows = worker.reader().snapshot();
-            if !Arc::ptr_eq(&rows, &self.peripherals.snapshot) {
-                self.peripherals.snapshot = rows;
-                self.peripherals.ready = true;
-                if page {
-                    cx.notify();
-                }
-                if hovering {
-                    self.refresh_tray(cx);
-                }
+        if let Some(worker) = &self.peripherals.monitor
+            && let Some(rows) = worker.changed_since(&self.peripherals.snapshot)
+        {
+            self.peripherals.snapshot = rows;
+            self.peripherals.ready = true;
+            if page {
+                cx.notify();
+            }
+            if hovering {
+                self.refresh_tray(cx);
             }
         }
         if !alerts {
             self.peripherals.reviewed = None;
             return;
         }
-        let state = &mut self.peripherals;
-        if state
+        if self
+            .peripherals
             .reviewed
             .as_ref()
-            .is_some_and(|old| Arc::ptr_eq(old, &state.snapshot))
+            .is_some_and(|old| Arc::ptr_eq(old, &self.peripherals.snapshot))
         {
             return;
         }
+        let level = self.alert_level();
+        let state = &mut self.peripherals;
         state.reviewed = Some(state.snapshot.clone());
+        if !state.snapshot.iter().any(|device| device.battery.is_some()) {
+            return;
+        }
         let prefs = self.prefs.get(PREFS, Preferences::new());
         let mut warnings = Vec::new();
-        for device in state.snapshot.iter() {
+        for device in state.snapshot.iter().filter(|d| d.battery.is_some()) {
             let row = present(device, &prefs);
             if let Some(b) = device.battery
-                && state.alerts.check(&row)
+                && state.alerts.check(&row, level)
             {
                 warnings.push(format!("{} {}%", row.name, b.percent));
             }
@@ -219,13 +246,43 @@ impl Desktop {
         let refresh = label("details.inspector.refresh");
         let toggle = |key: &'static str, glyph: &'static str, title: &'static str| {
             let enabled = self.prefs.get(key, true);
-            let text = label(title);
+            let text = if key == ALERTS && enabled {
+                format!("{} · {}%", label(title), self.alert_level())
+            } else {
+                label(title)
+            };
             self.tool_face(key, "", Some(glyph), enabled)
                 .selected(enabled)
                 .child(anchor_probe(key, self.nav.anchors.clone()))
                 .accessibility_label(text.clone())
                 .tooltip(move |w, cx| widgets::tooltip(text.clone(), w, cx))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if key == ALERTS {
+                        let current = if enabled { this.alert_level() } else { 0 };
+                        let items = std::iter::once(0)
+                            .chain(argus_view_logic::devices::ALERT_LEVELS)
+                            .map(|n| {
+                                let name = if n == 0 {
+                                    label("common.off")
+                                } else {
+                                    format!("{n}%")
+                                };
+                                MenuItem::new(
+                                    name,
+                                    FrontendAction::Preference(LEVEL.into(), json!(n)),
+                                )
+                                .checked(n == current)
+                            })
+                            .collect();
+                        this.open_anchored(
+                            items,
+                            ALERTS,
+                            crate::frontend::layout::Side::Below,
+                            window,
+                            cx,
+                        );
+                        return;
+                    }
                     this.prefs.set(key, !enabled);
                     this.peripherals.reviewed = None;
                     cx.notify();
@@ -413,7 +470,7 @@ impl Desktop {
             );
         }
         let mut tip = row.name.clone();
-        if !row.preference.alias.is_empty() && !row.device.name.is_empty() {
+        if row.name != row.device.name && !row.device.name.is_empty() {
             tip.push_str(&format!(" · {}", row.device.name));
         }
         if layout.link == 0. || layout.status == 0. {
@@ -428,15 +485,20 @@ impl Desktop {
             .gap(px(9.))
             .tooltip(move |w, cx| widgets::tooltip(tip.clone(), w, cx))
             .child(div().min_w_0().truncate().child(row.name.clone()))
-            .when(layout.detail && row.name != row.kind, |d| {
-                d.child(
-                    div()
-                        .flex_shrink_0()
-                        .text_size(theme::font(12.))
-                        .text_color(p.muted)
-                        .child(row.kind.clone()),
-                )
-            });
+            .when(
+                layout.detail
+                    && row.name != row.kind
+                    && (row.name == row.device.name || !row.preference.alias.is_empty()),
+                |d| {
+                    d.child(
+                        div()
+                            .flex_shrink_0()
+                            .text_size(theme::font(12.))
+                            .text_color(p.muted)
+                            .child(row.kind.clone()),
+                    )
+                },
+            );
         let status = div()
             .flex()
             .items_center()

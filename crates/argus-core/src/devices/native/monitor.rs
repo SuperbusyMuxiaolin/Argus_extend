@@ -1,6 +1,6 @@
 //! Optional worker. No thread, timer or notifications until explicitly started.
 use super::WindowsDevices;
-use crate::devices::{Devices, Tracker};
+use crate::devices::{Device, Devices, Tracker};
 use std::ffi::c_void;
 use std::sync::{
     Arc,
@@ -54,8 +54,13 @@ impl Monitor {
                             if shutdown.load(Ordering::Acquire) {
                                 break;
                             }
+                            let resuming = !fast && live.load(Ordering::Acquire);
                             for rx in tracker.source.receivers.values_mut() {
-                                rx.invalidate();
+                                if resuming {
+                                    rx.resume();
+                                } else {
+                                    rx.invalidate();
+                                }
                             }
                             let _ = tracker.refresh(true);
                         }
@@ -82,12 +87,20 @@ impl Monitor {
     pub fn reader(&self) -> Devices {
         self.view.clone()
     }
+    /// A desktop tick needs a reference only when a new sample is available.
+    pub fn changed_since(&self, current: &Arc<[Device]>) -> Option<Arc<[Device]>> {
+        let next = self.view.0.read().unwrap_or_else(|e| e.into_inner());
+        (!Arc::ptr_eq(&next, current)).then(|| next.clone())
+    }
     pub fn refresh(&self) {
         let _ = self.wake.try_send(());
     }
     /// Wake on entry, but do not send a second HID request when leaving.
     pub fn set_active(&self, active: bool) {
-        if !self.active.swap(active, Ordering::AcqRel) && active {
+        if self.active.load(Ordering::Relaxed) != active
+            && !self.active.swap(active, Ordering::AcqRel)
+            && active
+        {
             self.refresh();
         }
     }

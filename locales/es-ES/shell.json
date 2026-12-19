@@ -117,7 +117,8 @@
   },
   "devices": {
     "card": "Mostrar la batería de los dispositivos en la tarjeta de la bandeja",
-    "alerts": "Avisar cuando la batería baje al 20 %",
+    "alerts": "Avisos de batería baja",
+    "atkMouse": "Ratón inalámbrico ATK",
     "low": "Batería baja del dispositivo",
     "search": "Buscar por nombre o tipo",
     "link": "Conexión",

@@ -116,7 +116,8 @@
   },
   "devices": {
     "card": "Show device batteries on the tray card",
-    "alerts": "Notify when device battery drops to 20%",
+    "alerts": "Low battery alerts",
+    "atkMouse": "ATK wireless mouse",
     "low": "Low device battery",
     "search": "Search by name or type",
     "link": "Connection",
