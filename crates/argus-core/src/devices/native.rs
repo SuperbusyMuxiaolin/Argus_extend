@@ -11,6 +11,7 @@ use windows::core::{GUID, PCWSTR};
 #[derive(Default)]
 pub struct WindowsDevices {
     receivers: HashMap<String, receiver::Receiver>,
+    interfaces: HashMap<String, Vec<Vec<u16>>>,
 }
 
 fn ids(bus: &str) -> io::Result<Vec<String>> {
@@ -92,7 +93,7 @@ fn container(node: u32) -> Option<[u8; 16]> {
         .then_some(id)
 }
 
-fn bluetooth(rows: &mut Vec<Device>) {
+fn bluetooth_levels() -> HashMap<u64, u8> {
     let mut roots = HashMap::new();
     let mut levels = HashMap::new();
     let battery_key = DEVPROPKEY {
@@ -118,6 +119,13 @@ fn bluetooth(rows: &mut Vec<Device>) {
             levels.insert(group, level[0]);
         }
     }
+    roots
+        .into_iter()
+        .filter_map(|(addr, group)| levels.get(&group).map(|&v| (addr, v)))
+        .collect()
+}
+
+fn bluetooth(rows: &mut Vec<Device>, levels: &HashMap<u64, u8>) {
     let params = BLUETOOTH_DEVICE_SEARCH_PARAMS {
         dwSize: size_of::<BLUETOOTH_DEVICE_SEARCH_PARAMS>() as u32,
         fReturnConnected: true.into(),
@@ -148,7 +156,7 @@ fn bluetooth(rows: &mut Vec<Device>) {
             };
             if let Some(kind) = kind {
                 let connected = info.fConnected.as_bool();
-                let level = roots.get(&addr).and_then(|g| levels.get(g));
+                let level = levels.get(&addr);
                 rows.push(Device {
                     id: format!("bt:{addr:012x}"),
                     name: from_wide(&info.szName),
@@ -172,6 +180,53 @@ fn bluetooth(rows: &mut Vec<Device>) {
             }
         }
         let _ = BluetoothFindDeviceClose(find);
+    }
+}
+
+fn bluetooth_changed(previous: &[Device], current: &[Device]) -> bool {
+    let known = previous
+        .iter()
+        .filter(|d| d.transport == Transport::Bluetooth);
+    current.iter().any(|d| {
+        !known
+            .clone()
+            .any(|old| old.id == d.id && old.connection == d.connection)
+    }) || known.count() != current.len()
+}
+
+impl super::Tracker<WindowsDevices> {
+    fn poll_links(&mut self) {
+        // Keep the slow PnP enumeration on its own schedule. The Bluetooth
+        // query reads the local stack only, without starting discovery.
+        if !matches!(self.refresh(false), Ok(false)) {
+            return;
+        }
+        let previous = self.cache.snapshot();
+        let mut current = Vec::new();
+        bluetooth(&mut current, &HashMap::new());
+        if bluetooth_changed(&previous, &current) {
+            let _ = self.refresh(true);
+            return;
+        }
+        let mut next = previous.clone();
+        for (index, row) in previous.iter().enumerate() {
+            let Some(paths) = self.source.interfaces.get(&row.id) else {
+                continue;
+            };
+            let Some(rx) = self.source.receivers.get_mut(&row.id) else {
+                continue;
+            };
+            let (connection, battery) =
+                rx.sample(Instant::now(), || paths.iter().find_map(|p| hid::query(p)));
+            if (connection, battery) != (row.connection, row.battery) {
+                let updated = &mut std::sync::Arc::make_mut(&mut next)[index];
+                updated.connection = connection;
+                updated.battery = battery;
+            }
+        }
+        if !std::sync::Arc::ptr_eq(&next, &previous) {
+            *self.cache.0.write().unwrap_or_else(|e| e.into_inner()) = next;
+        }
     }
 }
 
@@ -271,8 +326,9 @@ fn usb() -> io::Result<HashMap<String, Usb>> {
 impl DeviceSource for WindowsDevices {
     fn scan(&mut self) -> io::Result<Vec<Device>> {
         let mut rows = Vec::new();
-        bluetooth(&mut rows);
+        bluetooth(&mut rows, &bluetooth_levels());
         let groups = usb()?;
+        self.interfaces.clear();
         self.receivers
             .retain(|key, _| groups.get(key).is_some_and(|g| !g.interfaces.is_empty()));
         for (id, group) in groups {
@@ -284,6 +340,7 @@ impl DeviceSource for WindowsDevices {
                 let (state, battery) = rx.sample(Instant::now(), || {
                     group.interfaces.iter().find_map(|s| hid::query(s))
                 });
+                self.interfaces.insert(id.clone(), group.interfaces);
                 (Transport::Receiver, state, battery)
             };
             rows.push(Device {
@@ -302,6 +359,26 @@ impl DeviceSource for WindowsDevices {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn paired_headset_link_changes_without_interface_removal() {
+        let mut headset = Device {
+            id: "headset".into(),
+            name: String::new(),
+            kind: Kind::Headset,
+            transport: Transport::Bluetooth,
+            connection: Connection::Connected,
+            battery: None,
+        };
+        let previous = [headset.clone()];
+        assert!(!bluetooth_changed(
+            &previous,
+            std::slice::from_ref(&headset)
+        ));
+        headset.connection = Connection::Disconnected;
+        assert!(bluetooth_changed(&previous, std::slice::from_ref(&headset)));
+        assert!(bluetooth_changed(&[headset], &previous));
+        assert!(bluetooth_changed(&previous, &[]));
+    }
     #[test]
     fn composite_order_does_not_matter() {
         for kinds in [[Kind::Keyboard, Kind::Mouse], [Kind::Mouse, Kind::Keyboard]] {

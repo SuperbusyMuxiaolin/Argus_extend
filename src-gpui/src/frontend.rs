@@ -847,6 +847,7 @@ impl Desktop {
                         }) {
                             this.hidden_since = None;
                             if this.nav.page == Page::Devices {
+                                this.open_peripherals(cx);
                                 this.read_peripherals(cx);
                             }
                             if this.last_poll.elapsed() >= this.poll_interval() {
@@ -870,6 +871,7 @@ impl Desktop {
                                 );
                             }
                         } else {
+                            this.peripherals.suspend();
                             this.release_hidden_memory(window, cx);
                         }
                         if last_memory

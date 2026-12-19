@@ -29,12 +29,22 @@ pub(super) struct Receiver {
     failures: u8,
 }
 impl Receiver {
+    pub(super) fn invalidate(&mut self) {
+        self.last = None;
+    }
+
     pub(super) fn sample(
         &mut self,
         now: Instant,
         query: impl FnOnce() -> Option<Battery>,
     ) -> (Connection, Option<Battery>) {
-        let interval = Duration::from_secs(120 << self.failures.min(2));
+        // The dongle stays enumerated when the mouse changes radio mode.
+        // Confirm one miss promptly, then limit requests while it is asleep.
+        let interval = Duration::from_secs(match self.failures {
+            0 => 4,
+            1 => 2,
+            _ => 8,
+        });
         if self
             .last
             .is_none_or(|(then, _)| now.saturating_duration_since(then) >= interval)
@@ -49,6 +59,7 @@ impl Receiver {
         }
         match self.last.and_then(|(_, b)| b) {
             Some(b) => (Connection::Connected, Some(b)),
+            None if self.failures >= 2 => (Connection::Disconnected, None),
             None => (Connection::Unresponsive, None),
         }
     }
@@ -85,19 +96,30 @@ mod tests {
         assert!(parse(&r[..9], t).is_none());
     }
     #[test]
+    fn explicit_refresh_does_not_reuse_a_success_or_backoff() {
+        let t = Instant::now();
+        let ok = || parse(&report(70, 0, 3900), t);
+        let mut rx = Receiver::default();
+        assert_eq!(rx.sample(t, ok).0, Connection::Connected);
+        rx.invalidate();
+        assert_eq!(rx.sample(t, || None), (Connection::Unresponsive, None));
+        rx.invalidate();
+        assert_eq!(rx.sample(t, ok).0, Connection::Connected);
+    }
+    #[test]
     fn sleep_invalidates_then_backs_off_and_recovers() {
         let t = Instant::now();
         let mut rx = Receiver::default();
         let at = |secs| t + Duration::from_secs(secs);
         let ok = || parse(&report(70, 0, 3900), t);
         assert_eq!(rx.sample(t, ok).0, Connection::Connected);
-        assert_eq!(rx.sample(at(119), || panic!()).1, ok());
-        assert_eq!(
-            rx.sample(at(120), || None),
-            (Connection::Unresponsive, None)
-        );
-        assert_eq!(rx.sample(at(359), || panic!()).1, None);
-        assert_eq!(rx.sample(at(360), ok).0, Connection::Connected);
-        assert_eq!(rx.sample(at(480), || None).1, None);
+        assert_eq!(rx.sample(at(3), || panic!()).1, ok());
+        assert_eq!(rx.sample(at(4), || None), (Connection::Unresponsive, None));
+        assert_eq!(rx.sample(at(5), || panic!()).1, None);
+        assert_eq!(rx.sample(at(6), || None), (Connection::Disconnected, None));
+        assert_eq!(rx.sample(at(13), || panic!()).1, None);
+        assert_eq!(rx.sample(at(14), ok).0, Connection::Connected);
+        assert_eq!(rx.sample(at(18), || None).0, Connection::Unresponsive);
+        assert_eq!(rx.sample(at(20), ok).0, Connection::Connected);
     }
 }

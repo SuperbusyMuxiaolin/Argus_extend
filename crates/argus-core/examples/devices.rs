@@ -1,4 +1,4 @@
-//! cargo run -p argus-core --example devices -- [--names] [--bench]
+//! cargo run -p argus-core --example devices -- [--names] [--bench] [--monitor]
 //! Opt in to names locally; do not attach names to public diagnostics.
 #[cfg(windows)]
 fn main() -> std::io::Result<()> {
@@ -69,7 +69,10 @@ fn monitor() -> std::io::Result<()> {
     let worker = Monitor::start()?;
     let reader = worker.reader();
     let mut last = reader.snapshot();
-    for step in 0..=130 {
+    let seconds = std::env::args()
+        .find_map(|arg| arg.strip_prefix("--seconds=")?.parse::<u32>().ok())
+        .unwrap_or(131);
+    for step in 0..seconds {
         thread::sleep(Duration::from_secs(1));
         let next = reader.snapshot();
         if step == 0 || !Arc::ptr_eq(&last, &next) {
@@ -88,11 +91,13 @@ fn monitor() -> std::io::Result<()> {
                         b.percent,
                         b.measured.elapsed()
                     );
+                } else {
+                    println!("{:?} {:?} {:?}", row.transport, row.kind, row.connection);
                 }
             }
         }
         last = next;
-        if step == 0 {
+        if step == 0 && !std::env::args().any(|a| a == "--passive") {
             worker.refresh();
         }
     }

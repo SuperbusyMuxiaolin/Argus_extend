@@ -37,15 +37,22 @@ impl Monitor {
                     GUID::from_u128(0x6994ad04_93ef_11d0_a3cc_00a0c9223196),
                     notify,
                 );
+                let _ = tracker.refresh(true);
                 while !shutdown.load(Ordering::Acquire) {
-                    let _ = tracker.refresh(true);
-                    match events.recv_timeout(Duration::from_secs(60)) {
+                    match events.recv_timeout(Duration::from_secs(2)) {
                         Ok(()) if !shutdown.load(Ordering::Acquire) => {
                             // Multiple interfaces may arrive for the same peripheral.
                             thread::sleep(Duration::from_millis(250));
                             let _ = events.try_recv();
+                            if shutdown.load(Ordering::Acquire) {
+                                break;
+                            }
+                            for rx in tracker.source.receivers.values_mut() {
+                                rx.invalidate();
+                            }
+                            let _ = tracker.refresh(true);
                         }
-                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Timeout) => tracker.poll_links(),
                         _ => break,
                     }
                 }

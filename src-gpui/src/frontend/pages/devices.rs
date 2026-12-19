@@ -21,6 +21,13 @@ pub(in crate::frontend) struct State {
 }
 
 impl State {
+    pub(in crate::frontend) fn suspend(&mut self) {
+        if self.monitor.take().is_some() {
+            self.snapshot = Arc::default();
+            self.ready = false;
+        }
+    }
+
     pub(in crate::frontend) fn leave(&mut self, fixture: bool) {
         self.monitor = None;
         self.editing = None;
