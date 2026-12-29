@@ -72,8 +72,13 @@ fn monitor() -> std::io::Result<()> {
     let seconds = std::env::args()
         .find_map(|arg| arg.strip_prefix("--seconds=")?.parse::<u32>().ok())
         .unwrap_or(131);
-    for step in 0..seconds {
-        thread::sleep(Duration::from_secs(1));
+    let ticks = if std::env::args().any(|a| a == "--trace-links") {
+        40
+    } else {
+        1
+    };
+    for step in 0..seconds.saturating_mul(ticks) {
+        thread::sleep(Duration::from_millis(1000 / u64::from(ticks)));
         let next = reader.snapshot();
         if step == 0 || !Arc::ptr_eq(&last, &next) {
             println!(
@@ -97,7 +102,7 @@ fn monitor() -> std::io::Result<()> {
             }
         }
         last = next;
-        if step == 0 && !std::env::args().any(|a| a == "--passive") {
+        if step + 1 == ticks && !std::env::args().any(|a| a == "--passive") {
             worker.refresh();
         }
     }

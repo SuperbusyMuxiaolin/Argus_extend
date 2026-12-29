@@ -33,8 +33,9 @@ const CARD_TIMER: usize = 0x4152_4344;
 
 /// The hover card opens beside `anchor` once the pointer has rested a
 /// little longer, unless `cancel_card` comes first.
-fn delay_card(hwnd: HWND, anchor: Anchor) {
+fn delay_card(app: &Host, hwnd: HWND, anchor: Anchor) {
     *RUNTIME.card_due.lock().unwrap() = Some(anchor);
+    app.emit(HostEvent::PrepareTrayCard);
     unsafe {
         SetTimer(Some(hwnd), CARD_TIMER, CARD_DELAY_MS, None);
     }
@@ -75,7 +76,7 @@ pub fn tray_hover(app: &Host, rest: bool) {
         return;
     };
     if rest {
-        delay_card(hwnd, sample_anchor());
+        delay_card(app, hwnd, sample_anchor());
     } else {
         dismiss_card(app, Some(hwnd));
     }
@@ -414,7 +415,7 @@ fn tray_callback(app: &Host, hwnd: HWND, w: WPARAM, l: LPARAM) {
         }
         TrayAction::CardOpen => {
             if app.settings().get().tray_card {
-                delay_card(hwnd, tray_anchor_at(hwnd, point));
+                delay_card(app, hwnd, tray_anchor_at(hwnd, point));
             }
         }
         TrayAction::CardClose => close_card(),

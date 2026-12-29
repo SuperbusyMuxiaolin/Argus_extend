@@ -27,8 +27,67 @@ pub(super) fn parse(reply: &[u8], now: Instant) -> Option<Battery> {
 pub(super) struct Receiver {
     last: Option<(Instant, Option<Battery>)>,
     failures: u8,
+    slow_reply: bool,
 }
 impl Receiver {
+    // When idle the radio can reply only once per ~1024 ms. One pending
+    // read across that window costs less than several cancelled requests.
+    pub(super) fn read_ms(&self) -> u32 {
+        match self.failures {
+            3.. => 350,
+            0 if self.slow_reply => 850,
+            // A 400 ms enumeration read timed out before the first reply.
+            1 if self.last.is_some_and(|(_, b)| b.is_none()) => 660,
+            _ => 205,
+        }
+    }
+
+    pub(super) fn active_delay(&self) -> Duration {
+        Duration::from_millis(match self.failures {
+            0 => 220,
+            1 | 2 => 10,
+            _ => 100,
+        })
+    }
+
+    pub(super) fn probe(
+        &mut self,
+        now: Instant,
+        battery: Option<Battery>,
+    ) -> (Connection, Option<Battery>) {
+        let previous = self.last.and_then(|(_, b)| b);
+        if let Some(b) = battery {
+            self.slow_reply = previous.is_none_or(|old| {
+                b.measured.saturating_duration_since(old.measured) >= Duration::from_millis(500)
+            });
+            self.failures = 0;
+        } else {
+            self.failures = self.failures.saturating_add(1);
+            if self.slow_reply
+                && previous.is_some_and(|old| {
+                    now.saturating_duration_since(old.measured) >= Duration::from_millis(1040)
+                })
+            {
+                self.failures = 3;
+            }
+            if self.failures < 3 {
+                return match self.last.and_then(|(_, b)| b) {
+                    Some(b) => (Connection::Connected, Some(b)),
+                    None => (Connection::Unresponsive, None),
+                };
+            }
+        }
+        self.last = Some((now, battery));
+        (
+            if battery.is_some() {
+                Connection::Connected
+            } else {
+                Connection::Disconnected
+            },
+            battery,
+        )
+    }
+
     pub(super) fn invalidate(&mut self) {
         self.last = None;
     }
@@ -57,6 +116,7 @@ impl Receiver {
             .is_none_or(|(then, _)| now.saturating_duration_since(then) >= interval)
         {
             let battery = query();
+            self.slow_reply = battery.is_some();
             self.failures = if battery.is_some() {
                 0
             } else {
@@ -84,6 +144,57 @@ mod tests {
             .iter()
             .fold(0x55u8, |sum, b| sum.wrapping_sub(*b));
         bytes
+    }
+    #[test]
+    fn active_probe_tolerates_radio_sleep_and_recovers_on_first_reply() {
+        let t = Instant::now();
+        let mut rx = Receiver::default();
+        let b = parse(&report(70, 0, 3900), t);
+        let online = (Connection::Connected, b);
+        assert_eq!(rx.probe(t, b), online);
+        for _ in 0..2 {
+            assert_eq!(rx.probe(t, None), online);
+            assert_eq!(rx.active_delay(), Duration::from_millis(10));
+        }
+        assert_eq!(rx.probe(t, b), online);
+        for _ in 0..2 {
+            assert_eq!(rx.probe(t, None), online);
+        }
+        assert_eq!(rx.probe(t, None), (Connection::Disconnected, None));
+        assert_eq!(rx.active_delay(), Duration::from_millis(100));
+        assert_eq!(rx.probe(t, b), online);
+        assert_eq!(rx.active_delay(), Duration::from_millis(220));
+    }
+    #[test]
+    fn active_timeouts_fit_within_one_second() {
+        let t = Instant::now();
+        let mut rx = Receiver::default();
+        rx.probe(t, parse(&report(70, 0, 3900), t));
+        let t = t + Duration::from_millis(230);
+        rx.probe(t, parse(&report(70, 0, 3900), t));
+        let mut elapsed = Duration::ZERO;
+        for _ in 0..3 {
+            elapsed += rx.active_delay() + Duration::from_millis(rx.read_ms().into());
+            rx.probe(t + elapsed, None);
+        }
+        assert!(elapsed < Duration::from_millis(900));
+        assert!(
+            rx.active_delay() + Duration::from_millis(rx.read_ms().into())
+                < Duration::from_millis(500)
+        );
+    }
+    #[test]
+    fn idle_radio_gets_one_full_wake_window() {
+        let t = Instant::now();
+        let mut rx = Receiver::default();
+        let reply = |at| parse(&report(70, 0, 3900), at);
+        rx.sample(t, || reply(t));
+        let wake = t + Duration::from_millis(1024);
+        let window = rx.active_delay() + Duration::from_millis(rx.read_ms().into());
+        assert!(window >= wake - t && window <= Duration::from_millis(1100));
+        assert_eq!(rx.probe(wake, reply(wake)).0, Connection::Connected);
+        assert_eq!(rx.probe(wake + window, None).0, Connection::Disconnected);
+        assert_eq!(rx.read_ms(), 350);
     }
     #[test]
     fn validates_frames() {

@@ -43,7 +43,7 @@ fn supports(file: HANDLE) -> bool {
     }
 }
 
-fn transfer(file: HANDLE, buf: &mut [u8; 17], send: bool) -> bool {
+fn transfer(file: HANDLE, buf: &mut [u8; 17], send: bool, timeout_ms: u32) -> bool {
     let mut op = OVERLAPPED::default();
     let mut done = 0;
     // SAFETY: one outstanding request per private handle. Drain even cancelled
@@ -58,7 +58,7 @@ fn transfer(file: HANDLE, buf: &mut [u8; 17], send: bool) -> bool {
             if error.code() != ERROR_IO_PENDING.to_hresult() {
                 return false;
             }
-            if GetOverlappedResultEx(file, &op, &mut done, 400, false).is_err() {
+            if GetOverlappedResultEx(file, &op, &mut done, timeout_ms, false).is_err() {
                 let _ = CancelIoEx(file, Some(&op));
                 let _ = GetOverlappedResult(file, &op, &mut done, true);
                 return false;
@@ -68,7 +68,7 @@ fn transfer(file: HANDLE, buf: &mut [u8; 17], send: bool) -> bool {
     done == 17
 }
 
-pub(super) fn query(instance: &[u16]) -> Option<Battery> {
+pub(super) fn query(instance: &[u16], read_ms: u32) -> Option<Battery> {
     if instance.last() != Some(&0)
         || !String::from_utf16_lossy(instance)
             .to_ascii_uppercase()
@@ -111,11 +111,15 @@ pub(super) fn query(instance: &[u16]) -> Option<Battery> {
                 continue;
             }
             let mut data = receiver::QUERY;
-            if !transfer(file.0, &mut data, true) {
+            // Share a deadline across write and reads. Unrelated reports must
+            // not restart the timeout and delay a disconnect by several reads.
+            let started = Instant::now();
+            if !transfer(file.0, &mut data, true, read_ms.min(400)) {
                 return None;
             }
             for _ in 0..4 {
-                if !transfer(file.0, &mut data, false) {
+                let left = read_ms.saturating_sub(started.elapsed().as_millis() as u32);
+                if left == 0 || !transfer(file.0, &mut data, false, left) {
                     return None;
                 }
                 if data.starts_with(&[8, 4]) {

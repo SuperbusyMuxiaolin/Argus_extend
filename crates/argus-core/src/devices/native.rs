@@ -195,18 +195,20 @@ fn bluetooth_changed(previous: &[Device], current: &[Device]) -> bool {
 }
 
 impl super::Tracker<WindowsDevices> {
-    fn poll_links(&mut self) {
+    fn poll_links(&mut self, check_bluetooth: bool) {
         // Keep the slow PnP enumeration on its own schedule. The Bluetooth
         // query reads the local stack only, without starting discovery.
         if !matches!(self.refresh(false), Ok(false)) {
             return;
         }
         let previous = self.cache.snapshot();
-        let mut current = Vec::new();
-        bluetooth(&mut current, &HashMap::new());
-        if bluetooth_changed(&previous, &current) {
-            let _ = self.refresh(true);
-            return;
+        if check_bluetooth {
+            let mut current = Vec::new();
+            bluetooth(&mut current, &HashMap::new());
+            if bluetooth_changed(&previous, &current) {
+                let _ = self.refresh(true);
+                return;
+            }
         }
         let mut next = previous.clone();
         for (index, row) in previous.iter().enumerate() {
@@ -216,9 +218,11 @@ impl super::Tracker<WindowsDevices> {
             let Some(rx) = self.source.receivers.get_mut(&row.id) else {
                 continue;
             };
-            let (connection, battery) =
-                rx.sample(Instant::now(), || paths.iter().find_map(|p| hid::query(p)));
-            if (connection, battery) != (row.connection, row.battery) {
+            let reply = paths.iter().find_map(|p| hid::query(p, rx.read_ms()));
+            let (connection, battery) = rx.probe(Instant::now(), reply);
+            // A new measurement timestamp alone need not redraw the UI.
+            let reading = |b: Battery| (b.percent, b.charging, b.millivolts);
+            if connection != row.connection || battery.map(reading) != row.battery.map(reading) {
                 let updated = &mut std::sync::Arc::make_mut(&mut next)[index];
                 updated.connection = connection;
                 updated.battery = battery;
@@ -338,7 +342,7 @@ impl DeviceSource for WindowsDevices {
             } else {
                 let rx = self.receivers.entry(id.clone()).or_default();
                 let (state, battery) = rx.sample(Instant::now(), || {
-                    group.interfaces.iter().find_map(|s| hid::query(s))
+                    group.interfaces.iter().find_map(|s| hid::query(s, 400))
                 });
                 self.interfaces.insert(id.clone(), group.interfaces);
                 (Transport::Receiver, state, battery)

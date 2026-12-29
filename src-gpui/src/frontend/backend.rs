@@ -503,6 +503,8 @@ impl Desktop {
                 HostEvent::HotkeyChanged => self.hotkey_changed(window, cx),
                 HostEvent::ShowUpdate => self.open_dialog("update", json!({}), window, cx),
                 HostEvent::ShowDevices => self.act(FrontendAction::Page(Page::Devices), window, cx),
+                HostEvent::PrepareTrayCard => self.prepare_tray_devices(cx),
+                HostEvent::PeripheralUpdate => self.accept_peripherals(cx),
                 HostEvent::TrayPanel(anchor) => {
                     self.tray_flyout(super::tray::Kind::Panel, anchor, window, cx)
                 }

@@ -29,6 +29,7 @@ pub(in crate::frontend) struct State {
     pub(in crate::frontend) notices: usize,
     pub(in crate::frontend) snapshot: Arc<[Device]>,
     ready: bool,
+    card_until: Option<Instant>,
     show_hidden: bool,
     scroll: ScrollHandle,
     pub(in crate::frontend) editing: Option<String>,
@@ -39,6 +40,7 @@ impl State {
         if self.monitor.take().is_some() {
             self.snapshot = Arc::default();
             self.ready = false;
+            self.card_until = None;
         }
     }
 
@@ -140,9 +142,41 @@ impl Desktop {
         if let Some(worker) = &self.peripherals.monitor {
             worker.set_active(active);
         } else if !self.peripherals.ready {
-            self.peripherals.monitor = Monitor::with_activity(active).ok();
+            let host = self.host.clone();
+            self.peripherals.monitor = Monitor::with_changes(active, move || {
+                host.emit(crate::native_runtime::HostEvent::PeripheralUpdate);
+            })
+            .ok();
             self.peripherals.ready = self.peripherals.monitor.is_none();
             cx.notify();
+        }
+    }
+
+    // Use the shell's existing hover delay for I/O. Even if the hover is
+    // cancelled the next desktop tick after this deadline restores idle mode.
+    pub(in crate::frontend) fn prepare_tray_devices(&mut self, cx: &mut Context<Self>) {
+        if self.options.fixture.is_none() && self.prefs.get(CARD, true) {
+            self.peripherals.card_until = Some(Instant::now() + Duration::from_millis(1300));
+            self.ensure_monitor(true, cx);
+        }
+    }
+
+    pub(in crate::frontend) fn tray_waiting_for_devices(&self) -> bool {
+        self.peripherals.card_until.is_some() && self.prefs.get(CARD, true)
+    }
+
+    pub(in crate::frontend) fn accept_peripherals(&mut self, cx: &mut Context<Self>) {
+        if let Some(worker) = &self.peripherals.monitor
+            && let Some(rows) = worker.changed_since(&self.peripherals.snapshot)
+        {
+            self.peripherals.snapshot = rows;
+            self.peripherals.ready = true;
+            if self.nav.page == Page::Devices {
+                cx.notify();
+            }
+            if self.device_card_open(cx) {
+                self.refresh_tray(cx);
+            }
         }
     }
 
@@ -156,19 +190,20 @@ impl Desktop {
             self.peripherals.suspend();
             return;
         }
-        self.ensure_monitor(page || hovering, cx);
-        if let Some(worker) = &self.peripherals.monitor
-            && let Some(rows) = worker.changed_since(&self.peripherals.snapshot)
+        if self
+            .peripherals
+            .card_until
+            .is_some_and(|end| Instant::now() >= end)
         {
-            self.peripherals.snapshot = rows;
-            self.peripherals.ready = true;
-            if page {
-                cx.notify();
-            }
+            self.peripherals.card_until = None;
             if hovering {
                 self.refresh_tray(cx);
             }
         }
+        self.ensure_monitor(
+            page || hovering || (card && self.peripherals.card_until.is_some()),
+            cx,
+        );
         if !alerts {
             self.peripherals.reviewed = None;
             return;

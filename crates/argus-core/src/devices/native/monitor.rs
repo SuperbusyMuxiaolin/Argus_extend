@@ -8,7 +8,7 @@ use std::sync::{
     mpsc::{RecvTimeoutError, SyncSender, sync_channel},
 };
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Win32::Devices::{
     DeviceAndDriverInstallation::*, HumanInterfaceDevice::HidD_GetHidGuid,
 };
@@ -26,6 +26,13 @@ impl Monitor {
         Self::with_activity(true)
     }
     pub fn with_activity(foreground: bool) -> std::io::Result<Self> {
+        Self::with_changes(foreground, || {})
+    }
+    /// Notify after publication, never while holding the snapshot lock.
+    pub fn with_changes(
+        foreground: bool,
+        changed: impl Fn() + Send + 'static,
+    ) -> std::io::Result<Self> {
         let active = Arc::new(AtomicBool::new(foreground));
         let live = active.clone();
         let mut tracker = Tracker::new(WindowsDevices::default());
@@ -44,17 +51,36 @@ impl Monitor {
                     notify,
                 );
                 let _ = tracker.refresh(true);
+                changed();
+                let mut published = tracker.cache.snapshot();
+                let bluetooth_interval = Duration::from_secs(2);
+                let mut bluetooth_at = Instant::now() + bluetooth_interval;
                 while !shutdown.load(Ordering::Acquire) {
                     let fast = live.load(Ordering::Acquire);
-                    match events.recv_timeout(Duration::from_secs(if fast { 2 } else { 120 })) {
+                    let wait = if fast {
+                        tracker
+                            .source
+                            .receivers
+                            .values()
+                            .map(|rx| rx.active_delay())
+                            .min()
+                            .unwrap_or_else(|| {
+                                bluetooth_at.saturating_duration_since(Instant::now())
+                            })
+                    } else {
+                        Duration::from_secs(120)
+                    };
+                    match events.recv_timeout(wait) {
                         Ok(()) if !shutdown.load(Ordering::Acquire) => {
-                            // Multiple interfaces may arrive for the same peripheral.
-                            thread::sleep(Duration::from_millis(250));
-                            let _ = events.try_recv();
+                            // Coalesce interface changes, but start hover reads immediately.
+                            let resuming = !fast && live.load(Ordering::Acquire);
+                            if !resuming {
+                                thread::sleep(Duration::from_millis(250));
+                                let _ = events.try_recv();
+                            }
                             if shutdown.load(Ordering::Acquire) {
                                 break;
                             }
-                            let resuming = !fast && live.load(Ordering::Acquire);
                             for rx in tracker.source.receivers.values_mut() {
                                 if resuming {
                                     rx.resume();
@@ -63,16 +89,26 @@ impl Monitor {
                                 }
                             }
                             let _ = tracker.refresh(true);
+                            bluetooth_at = Instant::now() + bluetooth_interval;
                         }
                         Err(RecvTimeoutError::Timeout) if fast => {
                             if live.load(Ordering::Acquire) {
-                                tracker.poll_links();
+                                let due = Instant::now() >= bluetooth_at;
+                                if due {
+                                    bluetooth_at = Instant::now() + bluetooth_interval;
+                                }
+                                tracker.poll_links(due);
                             }
                         }
                         Err(RecvTimeoutError::Timeout) => {
                             let _ = tracker.refresh(true);
                         }
                         _ => break,
+                    }
+                    let next = tracker.cache.snapshot();
+                    if !Arc::ptr_eq(&published, &next) {
+                        published = next;
+                        changed();
                     }
                 }
             })?;

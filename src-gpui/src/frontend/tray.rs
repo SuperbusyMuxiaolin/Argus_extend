@@ -186,6 +186,7 @@ pub(in crate::frontend) struct Tile {
 #[derive(Clone, Default, PartialEq)]
 pub(in crate::frontend) struct Readings {
     batteries: Vec<pages::devices::TrayBattery>,
+    waiting_for_devices: bool,
     cpu: f64,
     memory: f64,
     gpu: Option<f64>,
@@ -1075,7 +1076,9 @@ impl Flyout {
                     ),
             )
             .child(div().h(px(1.)).mx(px(-12.)).my(px(10.)).bg(p.stroke))
-            .child(if r.batteries.is_empty() {
+            .child(if r.waiting_for_devices {
+                div()
+            } else if r.batteries.is_empty() {
                 div()
                     .flex()
                     .flex_col()
@@ -1609,6 +1612,7 @@ impl Desktop {
             "monitor":flyout.showing(Some(Kind::Monitor)),
             "adjust":flyout.showing(Some(Kind::Adjust)),
             "card":flyout.showing(Some(Kind::Card)),
+            "waitingForDevices":flyout.readings.waiting_for_devices,
             "batteries":flyout.readings.batteries.iter().map(|b|json!({"name":if self.options.fixture.is_some(){Some(&b.name)}else{None},"percent":b.percent,"charging":b.charging})).collect::<Vec<_>>(),
             "batteryNotices":self.peripherals.notices,
             "cut":flyout.showing(Some(Kind::Cut)),
@@ -1631,8 +1635,6 @@ impl Desktop {
         })
     }
 
-    /// What the flyouts show now. `full_panel` adds the four 60-sample curves
-    /// and the three busiest processes that only the quick panel displays.
     pub(in crate::frontend) fn device_card_open(&self, cx: &App) -> bool {
         self.tray
             .open
@@ -1640,16 +1642,21 @@ impl Desktop {
             .is_some_and(|open| open.flyout.read(cx).showing(Some(Kind::Card)))
     }
 
+    /// What the flyouts show now. `full_panel` adds the four 60-sample curves
+    /// and the three busiest processes that only the quick panel displays.
     fn tray_readings(&self, full_panel: bool) -> Readings {
         let batteries = if full_panel {
             Vec::new()
         } else {
             self.tray_batteries()
         };
+        let waiting_for_devices =
+            !full_panel && batteries.is_empty() && self.tray_waiting_for_devices();
         let menu = self.held.settings.tray_menu == TrayMenu::Menu;
         let Some(snapshot) = self.snapshot.as_ref() else {
             return Readings {
                 batteries,
+                waiting_for_devices,
                 paused: self.paused,
                 version: if full_panel {
                     format!("v{}", self.shown_version())
@@ -1693,6 +1700,7 @@ impl Desktop {
         if !full_panel {
             return Readings {
                 batteries,
+                waiting_for_devices,
                 cpu: f64::from(sys.cpu),
                 memory: mem_used / mem_total * 100.,
                 gpu: gpu.map(|g| f64::from(g.util)),
@@ -1793,6 +1801,7 @@ impl Desktop {
             .collect();
         Readings {
             batteries,
+            waiting_for_devices,
             cpu: f64::from(sys.cpu),
             memory: mem_used / mem_total * 100.,
             gpu: gpu.map(|g| f64::from(g.util)),

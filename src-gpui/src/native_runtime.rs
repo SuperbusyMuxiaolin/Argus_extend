@@ -120,6 +120,8 @@ pub enum HostEvent {
     HotkeyChanged,
     ShowUpdate,
     ShowDevices,
+    PeripheralUpdate,
+    PrepareTrayCard,
     TrayPanel(crate::tray_anchor::Anchor),
     TrayCard {
         open: bool,
@@ -175,6 +177,8 @@ impl HostEvent {
             Self::HotkeyChanged => "argus-hotkey-changed",
             Self::ShowUpdate => "argus-show-update",
             Self::ShowDevices => "argus-show-devices",
+            Self::PeripheralUpdate => "argus-peripheral-update",
+            Self::PrepareTrayCard => "argus-prepare-tray-card",
             Self::TrayPanel(_) => "argus-tray-panel",
             Self::TrayCard { .. } => "argus-tray-card",
             Self::TrayDismiss => "argus-tray-dismiss",
@@ -202,6 +206,8 @@ impl HostEvent {
                 | (Self::ThemeChanged { .. }, Self::ThemeChanged { .. })
                 | (Self::LanguageChanged, Self::LanguageChanged)
                 | (Self::TaskbarCut, Self::TaskbarCut)
+                | (Self::PeripheralUpdate, Self::PeripheralUpdate)
+                | (Self::PrepareTrayCard, Self::PrepareTrayCard)
                 | (Self::TaskbarReach, Self::TaskbarReach)
                 | (Self::TaskbarAdjust, Self::TaskbarAdjust)
                 | (Self::HistoryNotSaved(_), Self::HistoryNotSaved(_))
